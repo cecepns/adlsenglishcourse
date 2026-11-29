@@ -157,18 +157,31 @@ export default function TutorDashboard() {
   };
 
   const handleAcceptBackup = async (subId) => {
-    if (!window.confirm("Yakin ingin menerima tugas sebagai Tutor Pengganti (Backup) untuk kelas ini?")) return;
+    if (!window.confirm("Yakin ingin menerima tugas sebagai Tutor Pengganti (Backup) untuk kelas ini saja?")) return;
     setAcceptingSubId(subId);
     try {
       await request(
         () => api.post(`/tutor-portal/backup-requests/${subId}/accept`),
-        { success: "Berhasil di-ACC! Kelas kini aktif di dashboard jadwal Anda." }
+        { success: "Berhasil di-ACC! Hanya kelas yang dibackup yang tampil di jadwal Anda." }
       );
       loadOverview();
     } catch {
       /* handled */
     } finally {
       setAcceptingSubId(null);
+    }
+  };
+
+  const handleCancelBackupRequest = async (subId) => {
+    if (!subId || !window.confirm("Batalkan permintaan tutor backup untuk kelas ini?")) return;
+    try {
+      await request(
+        () => api.post(`/tutor-portal/backup-requests/${subId}/cancel`),
+        { success: "Permintaan tutor backup untuk kelas ini telah dibatalkan." }
+      );
+      loadOverview();
+    } catch {
+      /* handled */
     }
   };
 
@@ -411,7 +424,17 @@ export default function TutorDashboard() {
   const todayDayName = new Date().toLocaleDateString("id-ID", { weekday: "long" }); // "Senin", "Selasa", dll.
   const filteredClasses = classes.filter((c) => {
     if (dayFilter === "Semua Hari") return true;
-    if (c.is_backup) return true;
+    if (c.is_backup) {
+      if (c.backup_date && dayFilter === "Hari Ini") {
+        return !overview?.server_date || c.backup_date === overview.server_date;
+      }
+      if (c.backup_date) {
+        const dt = new Date(`${c.backup_date}T00:00:00`);
+        const bDay = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][dt.getDay()] || "";
+        return bDay.toLowerCase() === dayFilter.toLowerCase();
+      }
+      return true;
+    }
     const targetDay = dayFilter === "Hari Ini" ? todayDayName : dayFilter;
     const targetLower = targetDay.toLowerCase();
     const days = [c.day_1, c.day_2, c.day_3].filter(Boolean).map((d) => String(d).trim().toLowerCase());
@@ -604,15 +627,15 @@ export default function TutorDashboard() {
               const isLate = Number(c.today_late_minutes || 0) > 0;
               return (
                 <div
-                  key={c.id}
+                  key={`${c.id}-${c.is_backup ? `bak-${c.backup_sub_id || c.backup_date || "1"}` : "own"}`}
                   className={`card flex flex-col justify-between p-4 transition ${
                     selected ? "border-brand ring-2 ring-brand/20 shadow-md" : "hover:border-slate-300"
                   }`}
                 >
                   <div onClick={() => setSelectedClassId(c.id)} className="cursor-pointer">
                     {Boolean(c.is_backup) && (
-                      <div className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">
-                        <Sparkles size={11} className="text-amber-600" /> Kelas Pengganti (Backup: Tutor {c.original_tutor_name || "Lain"})
+                      <div className="mb-2 inline-flex flex-wrap items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">
+                        <Sparkles size={11} className="text-amber-600" /> Kelas Pengganti (Backup: Tutor {c.original_tutor_name || "Lain"}{c.backup_date ? ` · ${c.backup_date}` : ""})
                       </div>
                     )}
                     <div className="flex items-start justify-between gap-2">
@@ -685,20 +708,26 @@ export default function TutorDashboard() {
 
                     {/* Status atau Tombol Ajukan Tutor Pengganti / Backup (PDF Hal 4) */}
                     {!c.is_backup && (
-                      <div className="border-t border-slate-100/80 pt-2 text-center">
+                      <div className="border-t border-slate-100/80 pt-2 text-center space-y-1.5">
                         {c.backup_status === "seeking" ? (
-                          <div className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-900">
-                            <span className="inline-flex items-center gap-1">
-                              <Clock size={12} className="text-amber-600 animate-spin" /> Menunggu Tutor Pengganti...
-                            </span>
-                            <span className="text-[10px] text-amber-700 italic truncate max-w-[120px]" title={c.backup_reason}>
-                              {c.backup_reason}
-                            </span>
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-900">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock size={12} className="text-amber-600 animate-spin" /> Mencari Pengganti{c.backup_date ? ` (${c.backup_date})` : ""}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCancelBackupRequest(c.backup_req_id)}
+                                className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200 hover:bg-rose-50"
+                              >
+                                Batalkan
+                              </button>
+                            </div>
                           </div>
                         ) : c.backup_status === "scheduled" ? (
                           <div className="flex items-center justify-center gap-1.5 rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 text-[11px] font-bold text-indigo-800">
                             <Sparkles size={12} className="text-indigo-600 shrink-0" />
-                            <span>Digantikan oleh: <b>Tutor {c.backup_tutor_name}</b></span>
+                            <span>Digantikan oleh: <b>Tutor {c.backup_tutor_name}</b>{c.backup_date ? ` (${c.backup_date})` : ""}</span>
                           </div>
                         ) : (
                           <button

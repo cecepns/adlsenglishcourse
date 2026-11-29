@@ -36,55 +36,55 @@ const MONTHS_ID = [
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
-// Palet warna Nude / Pastel lembut (tidak mencolok)
+// Palet kategori lembut & harmonis dengan tema biru ADLS (tidak mencolok)
 export const CALENDAR_CATEGORIES = [
   {
     key: "libur",
     label: "Libur & Cuti",
-    badge: "bg-[#F4E3E1] text-[#844B47] border-[#E6C7C3]",
-    pill: "bg-[#F7EAE8] text-[#7D4743] border-[#EAD0CC]",
-    cellTint: "bg-[#FBF3F2]",
-    dot: "bg-[#C98A84]",
+    badge: "bg-rose-50 text-rose-700 border-rose-200",
+    pill: "bg-rose-50/90 text-rose-700 border-rose-200/80",
+    cellTint: "bg-rose-50/40",
+    dot: "bg-rose-400",
   },
   {
     key: "ujian",
     label: "Ujian / Assessment",
-    badge: "bg-[#F5EBD9] text-[#7E5E32] border-[#E5D3B3]",
-    pill: "bg-[#F8F0E1] text-[#78592F] border-[#E9D9BB]",
-    cellTint: "bg-[#FCF8F0]",
-    dot: "bg-[#C8A56E]",
+    badge: "bg-amber-50 text-amber-800 border-amber-200",
+    pill: "bg-amber-50/90 text-amber-800 border-amber-200/80",
+    cellTint: "bg-amber-50/40",
+    dot: "bg-amber-400",
   },
   {
     key: "tugas",
     label: "Video Project / Tugas",
-    badge: "bg-[#E4EDE7] text-[#416551] border-[#C9DBD0]",
-    pill: "bg-[#EAF2ED] text-[#3F614E] border-[#CFE0D5]",
-    cellTint: "bg-[#F4F9F6]",
-    dot: "bg-[#7FA68F]",
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    pill: "bg-emerald-50/90 text-emerald-700 border-emerald-200/80",
+    cellTint: "bg-emerald-50/40",
+    dot: "bg-emerald-400",
   },
   {
     key: "lomba",
     label: "Lomba / Kompetisi",
-    badge: "bg-[#ECE6F0] text-[#5B4870] border-[#D8CEE0]",
-    pill: "bg-[#F1ECF5] text-[#57456B] border-[#DFD6E6]",
-    cellTint: "bg-[#F8F5FA]",
-    dot: "bg-[#9D88B5]",
+    badge: "bg-violet-50 text-violet-700 border-violet-200",
+    pill: "bg-violet-50/90 text-violet-700 border-violet-200/80",
+    cellTint: "bg-violet-50/40",
+    dot: "bg-violet-400",
   },
   {
     key: "kuis",
     label: "Kuis / Mini Test",
-    badge: "bg-[#E3EBF1] text-[#3F5970] border-[#C8D7E4]",
-    pill: "bg-[#EAF0F5] text-[#3D566B] border-[#D1DEE9]",
-    cellTint: "bg-[#F4F8FB]",
-    dot: "bg-[#7D9BB5]",
+    badge: "bg-sky-50 text-sky-700 border-sky-200",
+    pill: "bg-sky-50/90 text-sky-700 border-sky-200/80",
+    cellTint: "bg-sky-50/40",
+    dot: "bg-sky-400",
   },
   {
     key: "event",
     label: "Event / Kegiatan",
-    badge: "bg-[#F6E6DC] text-[#845238] border-[#E6CBB9]",
-    pill: "bg-[#F9EDE5] text-[#7E4E35] border-[#EAD3C3]",
-    cellTint: "bg-[#FCF6F2]",
-    dot: "bg-[#C79376]",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    pill: "bg-indigo-50/90 text-indigo-700 border-indigo-200/80",
+    cellTint: "bg-indigo-50/40",
+    dot: "bg-indigo-400",
   },
 ];
 
@@ -313,25 +313,25 @@ export default function AcademicCalendarPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header Banner dengan Palet Nude Lembut */}
-      <div className="rounded-2xl border border-[#EAE1D6] bg-gradient-to-br from-[#FAF6F1] via-[#FDFBF8] to-[#F4ECE3] p-5 sm:p-6 shadow-xs">
+      {/* Header Banner dengan Tema Biru ADLS */}
+      <div className="card overflow-hidden border border-slate-200/80 bg-gradient-to-br from-white via-brand-50/40 to-sky-50/60 p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E5D8C8] bg-white/80 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#7A6354]">
-              <CalendarDays size={13} className="text-[#9E7B63]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-dark">
+              <CalendarDays size={13} className="text-brand" />
               Kalender Akademik ADLS
             </div>
-            <h1 className="mt-2 text-xl sm:text-2xl font-extrabold tracking-tight text-[#3E352F]">
+            <h1 className="mt-2 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
               Agenda &amp; Jadwal Akademik {MONTHS_ID[month - 1]} {year}
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#7A6C63]">
+            <p className="mt-1 text-xs sm:text-sm text-slate-600">
               Informasi hari libur, ujian/assessment, pengumpulan tugas video project, lomba, kuis, dan kegiatan resmi ADLS per bulan secara rinci.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Switcher Tahun */}
-            <div className="inline-flex items-center rounded-xl border border-[#E2D6C8] bg-white/90 p-1 shadow-2xs">
+            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
               {yearOptions.map((yr) => (
                 <button
                   key={yr}
@@ -339,8 +339,8 @@ export default function AcademicCalendarPage() {
                   onClick={() => handleYearChange(yr)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     year === yr
-                      ? "bg-[#8C705F] text-white shadow-xs"
-                      : "text-[#6E5F55] hover:bg-[#F5EFE8]"
+                      ? "bg-brand text-white shadow-xs"
+                      : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   {yr}
@@ -352,7 +352,7 @@ export default function AcademicCalendarPage() {
               <button
                 type="button"
                 onClick={() => openCreateModal()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#7D6252] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#6A5244] transition"
+                className="btn-primary !py-2 !px-4 text-xs"
               >
                 <Plus size={15} />
                 Tambah Agenda
@@ -366,7 +366,7 @@ export default function AcademicCalendarPage() {
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2D6C8] bg-white text-[#6D5D52] hover:bg-[#F5EFE8] transition"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-brand-50 hover:text-brand transition"
             title="Bulan Sebelumnya"
           >
             <ChevronLeft size={16} />
@@ -387,15 +387,15 @@ export default function AcademicCalendarPage() {
                   }}
                   className={`relative flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                     isActive
-                      ? "bg-[#7D6252] text-white shadow-sm"
-                      : "border border-[#EAE1D6] bg-white/80 text-[#6B5D54] hover:bg-[#F5EFE8]"
+                      ? "bg-gradient-to-r from-brand-dark via-brand to-sky-700 text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-brand-50 hover:text-brand-dark"
                   }`}
                 >
                   <span>{label}</span>
                   {count > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
-                        isActive ? "bg-white/25 text-white" : "bg-[#EFE5DA] text-[#7A6252]"
+                        isActive ? "bg-white/25 text-white" : "bg-brand-50 text-brand"
                       }`}
                     >
                       {count}
@@ -409,22 +409,22 @@ export default function AcademicCalendarPage() {
           <button
             type="button"
             onClick={handleNextMonth}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2D6C8] bg-white text-[#6D5D52] hover:bg-[#F5EFE8] transition"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-brand-50 hover:text-brand transition"
             title="Bulan Berikutnya"
           >
             <ChevronRight size={16} />
           </button>
         </div>
 
-        {/* Filter & Legend Kategori (Nude Tone) */}
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#EAE1D6] pt-3.5">
+        {/* Filter & Legend Kategori */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-slate-200/80 pt-3.5">
           <button
             type="button"
             onClick={() => setCategoryFilter("")}
             className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
               categoryFilter === ""
-                ? "border-[#8C705F] bg-[#8C705F] text-white"
-                : "border-[#E3D8CC] bg-white/80 text-[#6D5E54] hover:bg-[#F5EFE8]"
+                ? "border-brand bg-brand text-white"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
             }`}
           >
             Semua Kategori
@@ -438,8 +438,8 @@ export default function AcademicCalendarPage() {
                 onClick={() => setCategoryFilter(active ? "" : cat.key)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                   active
-                    ? `${cat.badge} ring-2 ring-[#8C705F]/30`
-                    : "border-[#E3D8CC] bg-white/80 text-[#6D5E54] hover:bg-[#F5EFE8]"
+                    ? `${cat.badge} ring-2 ring-brand/25`
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 <span className={`h-2 w-2 rounded-full ${cat.dot}`} />
@@ -453,13 +453,13 @@ export default function AcademicCalendarPage() {
       {/* Main 1-Month Screen: Grid Kalender (Kiri) + Rincian Agenda (Kanan) */}
       <div className="grid gap-5 xl:grid-cols-12">
         {/* Kalender Bulanan Rinci */}
-        <div className="xl:col-span-8 rounded-2xl border border-[#EAE1D6] bg-white p-4 sm:p-5 shadow-xs">
+        <div className="xl:col-span-8 card p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#3E352F]">
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
                 {MONTHS_ID[month - 1]} {year}
               </h2>
-              <p className="text-[11px] text-[#8B7D74]">
+              <p className="text-[11px] text-slate-500">
                 {canEdit
                   ? "Klik tanggal mana saja untuk memfilter agenda atau menambahkan kegiatan baru pada tanggal tersebut."
                   : "Klik tanggal bertanda warna untuk melihat rincian agenda pada hari tersebut."}
@@ -469,7 +469,7 @@ export default function AcademicCalendarPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDay(null)}
-                className="rounded-lg border border-[#E2D6C8] bg-[#FAF6F1] px-2.5 py-1 text-[11px] font-bold text-[#6E5C50] hover:bg-[#F2E9DF]"
+                className="rounded-lg border border-brand/20 bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-dark hover:bg-brand-100"
               >
                 Tampilkan Semua Agenda Bulan Ini
               </button>
@@ -482,7 +482,7 @@ export default function AcademicCalendarPage() {
               <div
                 key={wd}
                 className={`rounded-lg py-1.5 text-[11px] font-extrabold uppercase tracking-wider ${
-                  i === 0 ? "bg-[#F9EFEF] text-[#9A5E5A]" : "bg-[#F7F3EE] text-[#6E5F55]"
+                  i === 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"
                 }`}
               >
                 {wd}
@@ -492,14 +492,14 @@ export default function AcademicCalendarPage() {
 
           {/* Grid Tanggal */}
           {loading ? (
-            <div className="flex h-80 items-center justify-center text-sm text-[#8B7D74]">
-              <Loader2 size={20} className="mr-2 animate-spin text-[#8C705F]" /> Memuat kalender akademik...
+            <div className="flex h-80 items-center justify-center text-sm text-slate-500">
+              <Loader2 size={20} className="mr-2 animate-spin text-brand" /> Memuat kalender akademik...
             </div>
           ) : (
             <div className="grid grid-cols-7 gap-1.5">
               {calendarCells.map((cell) => {
                 if (cell.empty) {
-                  return <div key={cell.key} className="min-h-[82px] sm:min-h-[96px] rounded-xl bg-[#FCFBF9]" />;
+                  return <div key={cell.key} className="min-h-[82px] sm:min-h-[96px] rounded-xl bg-slate-50/70" />;
                 }
                 const isSelected = selectedDay === cell.day;
                 const primaryCat = cell.events[0] ? getCategoryStyle(cell.events[0].category) : null;
@@ -509,20 +509,20 @@ export default function AcademicCalendarPage() {
                     onClick={() => setSelectedDay(isSelected ? null : cell.day)}
                     className={`group relative flex min-h-[82px] sm:min-h-[96px] cursor-pointer flex-col rounded-xl border p-1.5 sm:p-2 transition ${
                       isSelected
-                        ? "border-[#8C705F] bg-[#FAF5EF] ring-2 ring-[#8C705F]/25"
+                        ? "border-brand bg-brand-50/60 ring-2 ring-brand/25"
                         : primaryCat
-                        ? `border-[#E8DFD5] ${primaryCat.cellTint} hover:border-[#CBBBA8]`
-                        : "border-[#EFE9E1] bg-white hover:border-[#D9CCC0] hover:bg-[#FCF9F6]"
+                        ? `border-slate-200 ${primaryCat.cellTint} hover:border-brand/40`
+                        : "border-slate-200/80 bg-white hover:border-brand/40 hover:bg-brand-50/20"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
                         className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-extrabold ${
                           cell.isToday
-                            ? "bg-[#7D6252] text-white"
+                            ? "bg-brand text-white"
                             : cell.isSunday
-                            ? "text-[#A05A55]"
-                            : "text-[#463C35]"
+                            ? "text-rose-600"
+                            : "text-slate-700"
                         }`}
                       >
                         {cell.day}
@@ -534,7 +534,7 @@ export default function AcademicCalendarPage() {
                             e.stopPropagation();
                             openCreateModal(cell.dateStr);
                           }}
-                          className="hidden h-5 w-5 items-center justify-center rounded-md bg-white/90 text-[#7D6252] shadow-2xs hover:bg-[#7D6252] hover:text-white group-hover:inline-flex"
+                          className="hidden h-5 w-5 items-center justify-center rounded-md bg-white text-brand shadow-2xs hover:bg-brand hover:text-white group-hover:inline-flex"
                           title={`Tambah agenda tanggal ${cell.day} ${MONTHS_ID[month - 1]}`}
                         >
                           <Plus size={12} />
@@ -556,7 +556,7 @@ export default function AcademicCalendarPage() {
                         );
                       })}
                       {cell.events.length > 2 && (
-                        <div className="px-1 text-[10px] font-bold text-[#8B7668]">
+                        <div className="px-1 text-[10px] font-bold text-brand">
                           +{cell.events.length - 2} agenda lagi
                         </div>
                       )}
@@ -569,15 +569,15 @@ export default function AcademicCalendarPage() {
         </div>
 
         {/* Panel Rincian Agenda Bulan Terpilih */}
-        <div className="xl:col-span-4 rounded-2xl border border-[#EAE1D6] bg-[#FCF9F5] p-4 sm:p-5 shadow-xs flex flex-col">
-          <div className="flex items-start justify-between gap-2 border-b border-[#EAE1D6] pb-3">
+        <div className="xl:col-span-4 card bg-slate-50/70 p-4 sm:p-5 flex flex-col">
+          <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 pb-3">
             <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-[#3E352F]">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
                 {selectedDay
                   ? `Agenda ${selectedDay} ${MONTHS_ID[month - 1]} ${year}`
                   : `Rincian Agenda ${MONTHS_ID[month - 1]} ${year}`}
               </h3>
-              <p className="text-[11px] text-[#8B7D74]">
+              <p className="text-[11px] text-slate-500">
                 {visibleSidebarEvents.length} agenda terjadwal
               </p>
             </div>
@@ -585,7 +585,7 @@ export default function AcademicCalendarPage() {
               <button
                 type="button"
                 onClick={() => openCreateModal(selectedDateStr)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#8C705F] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#755C4E]"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-brand-dark"
               >
                 <Plus size={12} /> Tgl {selectedDay}
               </button>
@@ -594,16 +594,16 @@ export default function AcademicCalendarPage() {
 
           <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto max-h-[540px] pr-0.5">
             {visibleSidebarEvents.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#DFD3C5] bg-white/70 p-6 text-center">
-                <Sparkles size={22} className="mx-auto mb-2 text-[#B8A698]" />
-                <p className="text-xs font-bold text-[#6E5F55]">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
+                <Sparkles size={22} className="mx-auto mb-2 text-brand/50" />
+                <p className="text-xs font-bold text-slate-600">
                   Belum ada agenda pada {selectedDay ? "tanggal ini" : "bulan ini"}.
                 </p>
                 {canEdit && (
                   <button
                     type="button"
                     onClick={() => openCreateModal(selectedDateStr || `${year}-${pad2(month)}-01`)}
-                    className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#D8C9B8] bg-white px-3 py-1.5 text-xs font-bold text-[#7D6252] hover:bg-[#F5EFE8]"
+                    className="mt-3 inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-brand-100"
                   >
                     <Plus size={13} /> Tambah Agenda
                   </button>
@@ -615,7 +615,7 @@ export default function AcademicCalendarPage() {
                 return (
                   <div
                     key={ev.id}
-                    className="rounded-xl border border-[#EAE1D6] bg-white p-3.5 shadow-2xs transition hover:border-[#D4C4B3]"
+                    className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs transition hover:border-brand/30"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${st.badge}`}>
@@ -627,7 +627,7 @@ export default function AcademicCalendarPage() {
                           <button
                             type="button"
                             onClick={() => openEditModal(ev)}
-                            className="rounded-lg p-1 text-[#8C705F] hover:bg-[#F4EDE5] hover:text-[#4E3E34]"
+                            className="rounded-lg p-1 text-slate-500 hover:bg-brand-50 hover:text-brand"
                             title="Edit Agenda"
                           >
                             <Pencil size={13} />
@@ -635,7 +635,7 @@ export default function AcademicCalendarPage() {
                           <button
                             type="button"
                             onClick={() => handleDelete(ev)}
-                            className="rounded-lg p-1 text-[#A66A65] hover:bg-[#F9EAE8] hover:text-[#844B47]"
+                            className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 hover:text-rose-700"
                             title="Hapus Agenda"
                           >
                             <Trash2 size={13} />
@@ -644,15 +644,15 @@ export default function AcademicCalendarPage() {
                       )}
                     </div>
 
-                    <div className="mt-2 text-xs sm:text-sm font-extrabold text-[#3E352F]">
+                    <div className="mt-2 text-xs sm:text-sm font-extrabold text-slate-900">
                       {ev.title}
                     </div>
-                    <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#8A7566]">
+                    <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand">
                       <CalendarDays size={12} />
                       <span>{formatHumanDateRange(ev.start_date, ev.end_date)}</span>
                     </div>
                     {ev.description && (
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-[#7A6C63]">
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
                         {ev.description}
                       </p>
                     )}
@@ -662,8 +662,8 @@ export default function AcademicCalendarPage() {
             )}
           </div>
 
-          <div className="mt-4 rounded-xl border border-[#EAE1D6] bg-[#F6F0E9] p-3 text-[11px] text-[#7A695E] flex items-start gap-2">
-            <Info size={14} className="mt-0.5 shrink-0 text-[#9E7B63]" />
+          <div className="mt-4 rounded-xl border border-brand/15 bg-brand-50/70 p-3 text-[11px] text-slate-700 flex items-start gap-2">
+            <Info size={14} className="mt-0.5 shrink-0 text-brand" />
             <span>
               {canEdit
                 ? "Jadwal bersifat fleksibel dan dapat diperbarui kapan saja oleh Owner maupun Admin Pusat."
@@ -703,7 +703,7 @@ export default function AcademicCalendarPage() {
                     onClick={() => setForm({ ...form, category: cat.key })}
                     className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
                       selected
-                        ? `${cat.badge} ring-2 ring-[#8C705F]/30`
+                        ? `${cat.badge} ring-2 ring-brand/25`
                         : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                     }`}
                   >
@@ -764,7 +764,7 @@ export default function AcademicCalendarPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#7D6252] px-4 py-2 text-xs font-bold text-white hover:bg-[#6A5244] transition"
+              className="btn-primary !py-2 !px-4 text-xs"
             >
               {saving && <Loader2 size={14} className="animate-spin" />}
               {editing ? "Simpan Perubahan" : "Simpan Agenda"}

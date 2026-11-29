@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import Select from "react-select";
 import {
@@ -41,15 +41,23 @@ const STAFF = ["owner", "admin_pusat", "admin_cabang"];
 
 export default function ResourcePage({ resource: cfg }) {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
-  const [branchId, setBranchId] = useState("");
+  const [branchId, setBranchId] = useState(() => searchParams.get("branch_id") || "");
   const [roleFilter, setRoleFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "");
   const [sortKey, setSortKey] = useState("");
   const [sortOrder, setSortOrder] = useState("asc");
   const [branches, setBranches] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
+
+  useEffect(() => {
+    const qBranch = searchParams.get("branch_id");
+    const qStatus = searchParams.get("status");
+    if (qBranch !== null && qBranch !== branchId) setBranchId(qBranch);
+    if (qStatus !== null && qStatus !== statusFilter) setStatusFilter(qStatus);
+  }, [searchParams]);
   const [modal, setModal] = useState(null); // { row? }
   const [saving, setSaving] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState(null);
@@ -220,7 +228,7 @@ export default function ResourcePage({ resource: cfg }) {
     search: debounced,
     ...(showBranchFilter && branchId ? { branch_id: branchId } : {}),
     ...(cfg.userSortFilters && roleFilter ? { role: roleFilter } : {}),
-    ...(cfg.userSortFilters && statusFilter ? { status: statusFilter } : {}),
+    ...((cfg.userSortFilters || isStudentsPage) && statusFilter ? { status: statusFilter } : {}),
     ...(startDate ? { start_date: startDate } : {}),
     ...(endDate ? { end_date: endDate } : {}),
     ...(studentIdFilter ? { student_id: studentIdFilter } : {}),
@@ -245,7 +253,7 @@ export default function ResourcePage({ resource: cfg }) {
           search: debounced || undefined,
           branch_id: showBranchFilter && branchId ? branchId : undefined,
           role: cfg.userSortFilters && roleFilter ? roleFilter : undefined,
-          status: cfg.userSortFilters && statusFilter ? statusFilter : undefined,
+          status: (cfg.userSortFilters || isStudentsPage) && statusFilter ? statusFilter : undefined,
           start_date: startDate || undefined,
           end_date: endDate || undefined,
           student_id: studentIdFilter || undefined,
@@ -598,6 +606,28 @@ export default function ResourcePage({ resource: cfg }) {
                   <option value="name:asc">Sortir Nama (A-Z)</option>
                 </select>
               </>
+            )}
+
+            {isStudentsPage && (
+              <select
+                className="input !w-auto !py-2 text-xs font-semibold"
+                value={statusFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStatusFilter(val);
+                  setPage(1);
+                  const next = new URLSearchParams(searchParams);
+                  if (val) next.set("status", val);
+                  else next.delete("status");
+                  setSearchParams(next, { replace: true });
+                }}
+                aria-label="Filter Status Siswa"
+              >
+                <option value="">Semua Status Siswa</option>
+                <option value="active">Siswa Aktif (Active)</option>
+                <option value="inactive">Nonaktif / Keluar (Inactive)</option>
+                <option value="pending_approval">Menunggu ACC</option>
+              </select>
             )}
 
             {/* Switcher Anak untuk Orang Tua (Multi-Anak) di Absensi / Laporan */}

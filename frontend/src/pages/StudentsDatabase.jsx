@@ -33,10 +33,20 @@ export default function StudentsDatabase() {
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState(() => searchParams.get("branch_id") || "");
   const [paymentFilter, setPaymentFilter] = useState(() => searchParams.get("payment") || "");
+  const [monthFilter, setMonthFilter] = useState(() => searchParams.get("month") || "");
   const [sortOrder, setSortOrder] = useState("desc");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [branches, setBranches] = useState([]);
+
+  useEffect(() => {
+    const qBranch = searchParams.get("branch_id");
+    const qPayment = searchParams.get("payment");
+    const qMonth = searchParams.get("month");
+    if (qBranch !== null && qBranch !== branchFilter) setBranchFilter(qBranch);
+    if (qPayment !== null && qPayment !== paymentFilter) setPaymentFilter(qPayment);
+    if (qMonth !== null && qMonth !== monthFilter) setMonthFilter(qMonth);
+  }, [searchParams]);
   const [editPriceStudent, setEditPriceStudent] = useState(null);
   const [newPrice, setNewPrice] = useState("");
   const [effectiveMonth, setEffectiveMonth] = useState(() => {
@@ -86,6 +96,7 @@ export default function StudentsDatabase() {
         api.get(API_ENDPOINTS.STUDENTS_DATABASE, {
           params: {
             branch_id: branchFilter || undefined,
+            month: monthFilter || undefined,
             start_date: startDate || undefined,
             end_date: endDate || undefined,
           },
@@ -103,7 +114,7 @@ export default function StudentsDatabase() {
 
   useEffect(() => {
     loadData();
-  }, [branchFilter, startDate, endDate]);
+  }, [branchFilter, monthFilter, startDate, endDate]);
 
   const filtered = useMemo(() => {
     const list = data.filter((row) => {
@@ -284,12 +295,41 @@ export default function StudentsDatabase() {
           <select
             className="input !h-9.5 !w-auto text-xs rounded-xl"
             value={paymentFilter}
-            onChange={(e) => setPaymentFilter(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setPaymentFilter(val);
+              const next = new URLSearchParams(searchParams);
+              if (val) next.set("payment", val);
+              else next.delete("payment");
+              setSearchParams(next, { replace: true });
+            }}
           >
             <option value="">Semua Status Bayar</option>
             <option value="Paid">Hanya Paid (Lunas)</option>
             <option value="Not Paid">Hanya Not Paid (Belum Lunas)</option>
           </select>
+
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+            <Calendar size={13} className="text-brand shrink-0" />
+            <span className="font-semibold text-slate-500">Bulan:</span>
+            <div className="w-28">
+              <DatePickerInput
+                mode="month"
+                compact
+                showIcon={false}
+                value={monthFilter}
+                placeholder="Semua Bulan"
+                isClearable
+                onChange={(val) => {
+                  setMonthFilter(val);
+                  const next = new URLSearchParams(searchParams);
+                  if (val) next.set("month", val);
+                  else next.delete("month");
+                  setSearchParams(next, { replace: true });
+                }}
+              />
+            </div>
+          </div>
 
           <select
             className="input !h-9.5 !w-auto text-xs rounded-xl"
@@ -300,6 +340,23 @@ export default function StudentsDatabase() {
             <option value="asc">Urutkan: Tanggal Terlama</option>
           </select>
         </div>
+      </div>
+
+      {/* Ringkasan Counter Siswa & Pembayaran (Sinkron dengan Dashboard) */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 font-bold text-slate-700 shadow-2xs">
+          Ditampilkan: <b className="text-brand">{filtered.length} Siswa</b>
+          {data.length !== filtered.length && <span className="text-slate-400 font-normal">(dari {data.length} total)</span>}
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 font-bold text-sky-800">
+          Siswa Aktif: <b>{data.filter((r) => r.status === "active").length}</b>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-bold text-emerald-800">
+          Lunas (Paid){monthFilter ? ` ${monthFilter}` : ""}: <b>{data.filter((r) => r.payment_status === "Paid").length}</b>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-bold text-rose-800">
+          Belum Lunas{monthFilter ? ` ${monthFilter}` : ""}: <b>{data.filter((r) => r.payment_status !== "Paid").length}</b>
+        </span>
       </div>
 
       {/* Excel Table Layout */}

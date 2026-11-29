@@ -433,7 +433,7 @@ export default function Dashboard() {
           value={stats ? stats.students ?? 0 : "…"}
           sub={stats ? `${stats.totalStudents ?? 0} total · ${stats.inactiveStudents ?? 0} nonaktif` : ""}
           color="blue"
-          to="/students"
+          to={`/students?status=active${branchId ? `&branch_id=${branchId}` : ""}`}
         />
 
         {/* Siswa Baru vs Keluar (#14) */}
@@ -459,7 +459,7 @@ export default function Dashboard() {
               : ""
           }
           color="emerald"
-          to="/students-database"
+          to={`/students-database?payment=Paid&month=${selectedMonth}${branchId ? `&branch_id=${branchId}` : ""}`}
         />
 
         {/* Unpaid Students */}

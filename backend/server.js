@@ -206,9 +206,15 @@ async function computeServerCheckIn(classId, tutorId, fallbackBranchId) {
       throw err;
     }
     if (cls.tutor_id && Number(cls.tutor_id) !== Number(tutorId)) {
-      const err = new Error("Anda hanya dapat melakukan absensi untuk kelas yang Anda ajar");
-      err.status = 403;
-      throw err;
+      const [[sub]] = await pool.query(
+        "SELECT id FROM tutor_substitutes WHERE class_id=? AND backup_tutor_id=? AND substitute_date=? AND status IN ('scheduled','completed') LIMIT 1",
+        [classId, tutorId, now.date]
+      );
+      if (!sub) {
+        const err = new Error("Anda hanya dapat melakukan absensi untuk kelas yang Anda ajar");
+        err.status = 403;
+        throw err;
+      }
     }
     branchId = cls.branch_id || branchId;
     const startMins = parseScheduleStartMinutes(cls.schedule);
@@ -2249,19 +2255,20 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
       ta.late_minutes AS today_late_minutes,
       ta.status AS today_status,
       0 AS is_backup,
-      (SELECT ts.id FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date=? AND ts.status != 'cancelled' ORDER BY ts.id DESC LIMIT 1) AS backup_req_id,
-      (SELECT ts.status FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date=? AND ts.status != 'cancelled' ORDER BY ts.id DESC LIMIT 1) AS backup_status,
-      (SELECT ts.reason FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date=? AND ts.status != 'cancelled' ORDER BY ts.id DESC LIMIT 1) AS backup_reason,
-      (SELECT bak.name FROM tutor_substitutes ts LEFT JOIN users bak ON bak.id=ts.backup_tutor_id WHERE ts.class_id=c.id AND ts.substitute_date=? AND ts.status != 'cancelled' ORDER BY ts.id DESC LIMIT 1) AS backup_tutor_name
+      (SELECT ts.id FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date>=? AND ts.status IN ('seeking','scheduled') ORDER BY ts.substitute_date ASC, ts.id DESC LIMIT 1) AS backup_req_id,
+      (SELECT ts.status FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date>=? AND ts.status IN ('seeking','scheduled') ORDER BY ts.substitute_date ASC, ts.id DESC LIMIT 1) AS backup_status,
+      (SELECT DATE_FORMAT(ts.substitute_date, '%Y-%m-%d') FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date>=? AND ts.status IN ('seeking','scheduled') ORDER BY ts.substitute_date ASC, ts.id DESC LIMIT 1) AS backup_date,
+      (SELECT ts.reason FROM tutor_substitutes ts WHERE ts.class_id=c.id AND ts.substitute_date>=? AND ts.status IN ('seeking','scheduled') ORDER BY ts.substitute_date ASC, ts.id DESC LIMIT 1) AS backup_reason,
+      (SELECT bak.name FROM tutor_substitutes ts LEFT JOIN users bak ON bak.id=ts.backup_tutor_id WHERE ts.class_id=c.id AND ts.substitute_date>=? AND ts.status IN ('seeking','scheduled') ORDER BY ts.substitute_date ASC, ts.id DESC LIMIT 1) AS backup_tutor_name
      FROM classes c
      LEFT JOIN branches b ON b.id=c.branch_id
      LEFT JOIN tutor_attendance ta ON ta.tutor_id=? AND ta.class_id=c.id AND ta.date=?
      WHERE c.tutor_id=?
      ORDER BY b.name ASC, c.schedule ASC, c.id ASC`,
-    [now.date, now.date, now.date, now.date, req.user.id, now.date, req.user.id]
+    [now.date, now.date, now.date, now.date, now.date, req.user.id, now.date, req.user.id]
   );
 
-  // Kelas Pengganti (Backup Tutor) hari ini
+  // Kelas Pengganti (Backup Tutor) - hanya kelas yang sudah di-ACC/scheduled dan khusus class_id yang di-backup
   const [backupClasses] = await pool.query(
     `SELECT c.*,
       COALESCE(c.class_type, c.name) AS class_type,
@@ -2273,6 +2280,8 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
       ta.late_minutes AS today_late_minutes,
       ta.status AS today_status,
       1 AS is_backup,
+      ts.id AS backup_sub_id,
+      DATE_FORMAT(ts.substitute_date, '%Y-%m-%d') AS backup_date,
       orig.name AS original_tutor_name,
       ts.reason AS backup_reason
      FROM tutor_substitutes ts
@@ -2280,8 +2289,8 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
      LEFT JOIN branches b ON b.id=c.branch_id
      LEFT JOIN users orig ON orig.id=ts.original_tutor_id
      LEFT JOIN tutor_attendance ta ON ta.tutor_id=? AND ta.class_id=c.id AND ta.date=?
-     WHERE ts.backup_tutor_id=? AND ts.substitute_date=? AND ts.status != 'cancelled'
-     ORDER BY b.name ASC, c.schedule ASC`,
+     WHERE ts.backup_tutor_id=? AND ts.substitute_date>=? AND ts.status IN ('scheduled', 'completed')
+     ORDER BY ts.substitute_date ASC, b.name ASC, c.schedule ASC`,
     [req.user.id, now.date, req.user.id, now.date]
   );
 
@@ -2814,7 +2823,7 @@ app.get("/api/tutor-portal/class/:id", auth, can(["tutor"]), wrap(async (req, re
   let backupInfo = null;
   if (!isOwner) {
     const [[sub]] = await pool.query(
-      "SELECT ts.*, orig.name AS original_tutor_name FROM tutor_substitutes ts LEFT JOIN users orig ON orig.id=ts.original_tutor_id WHERE ts.class_id=? AND ts.backup_tutor_id=? AND ts.substitute_date=? AND ts.status!='cancelled' LIMIT 1",
+      "SELECT ts.*, orig.name AS original_tutor_name FROM tutor_substitutes ts LEFT JOIN users orig ON orig.id=ts.original_tutor_id WHERE ts.class_id=? AND ts.backup_tutor_id=? AND ts.substitute_date=? AND ts.status IN ('scheduled','completed') LIMIT 1",
       [classId, req.user.id, date]
     );
     if (sub) {
@@ -2890,10 +2899,17 @@ app.post("/api/tutor-portal/class/:id/save-session", auth, can(["tutor"]), wrap(
   const classId = Number(req.params.id);
   const [[cls]] = await pool.query("SELECT * FROM classes WHERE id=?", [classId]);
   if (!cls) return fail(res, 404, "Kelas tidak ditemukan");
-  if (Number(cls.tutor_id) !== req.user.id) return fail(res, 403, "Anda hanya dapat mengelola kelas Anda sendiri");
 
   const now = getServerNowParts();
   const date = clean(req.body.date) || now.date;
+  if (Number(cls.tutor_id) !== req.user.id) {
+    const [[sub]] = await pool.query(
+      "SELECT id FROM tutor_substitutes WHERE class_id=? AND backup_tutor_id=? AND substitute_date=? AND status IN ('scheduled','completed') LIMIT 1",
+      [classId, req.user.id, date]
+    );
+    if (!sub) return fail(res, 403, "Anda hanya dapat mengelola kelas Anda sendiri atau kelas backup yang ditugaskan");
+  }
+
   const reportMonth = clean(req.body.report_month) || date.slice(0, 7);
   const sharedMaterial = clean(req.body.material);
   const sharedHomework = clean(req.body.homework);
@@ -3015,7 +3031,7 @@ app.get("/api/class-activity-photos", auth, can(ALL), wrap(async (req, res) => {
   if (req.query.branch_id) { where.push("cap.branch_id=?"); args.push(Number(req.query.branch_id)); }
   if (req.query.session_date) { where.push("cap.session_date=?"); args.push(req.query.session_date); }
   if (req.user.role === "tutor") {
-    where.push("(cap.tutor_id=? OR EXISTS (SELECT 1 FROM tutor_substitutes ts WHERE ts.backup_tutor_id=? AND ts.class_id=cap.class_id))");
+    where.push("(cap.tutor_id=? OR EXISTS (SELECT 1 FROM tutor_substitutes ts WHERE ts.backup_tutor_id=? AND ts.class_id=cap.class_id AND ts.status IN ('scheduled','completed')))");
     args.push(req.user.id, req.user.id);
   } else if (req.user.role === "admin_cabang") {
     where.push("cap.branch_id=?");
@@ -3308,8 +3324,23 @@ app.post("/api/tutor-portal/backup-requests/:id/accept", auth, can(["tutor"]), w
 
   res.json({
     success: true,
-    message: "Berhasil menerima tugas sebagai Tutor Pengganti! Jadwal kelas kini otomatis berpindah ke dashboard Anda.",
+    message: "Berhasil menerima tugas sebagai Tutor Pengganti untuk kelas ini saja pada tanggal tersebut!",
   });
+}));
+
+// Batalkan Permintaan Backup oleh Tutor Pengaju (hanya jika masih status 'seeking') atau Staff
+app.post("/api/tutor-portal/backup-requests/:id/cancel", auth, can(["tutor", ...STAFF]), wrap(async (req, res) => {
+  const subId = Number(req.params.id);
+  const [[sub]] = await pool.query("SELECT * FROM tutor_substitutes WHERE id=?", [subId]);
+  if (!sub) return fail(res, 404, "Data permintaan backup tidak ditemukan");
+  if (req.user.role === "tutor" && Number(sub.original_tutor_id) !== req.user.id) {
+    return fail(res, 403, "Anda tidak berhak membatalkan permintaan ini");
+  }
+  await pool.query(
+    "UPDATE tutor_substitutes SET status='cancelled', notes=CONCAT(COALESCE(notes,''), ' | Dibatalkan') WHERE id=?",
+    [subId]
+  );
+  res.json({ success: true, message: "Permintaan tutor backup untuk kelas ini berhasil dibatalkan" });
 }));
 
 // Admin Dashboard: Alihkan Otomatis Tutor Pengganti (Sistem memilih tutor di jam kosong & cabang/level sama)
@@ -3893,22 +3924,43 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
   const isOwner = req.user.role === "owner";
   const branchId = req.user.role === "admin_cabang" ? req.user.branch_id : (req.query.branch_id ? Number(req.query.branch_id) || null : null);
   const now = new Date();
-  const selectedMonth = clean(req.query.month) || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const selectedMonth = clean(req.query.month) || currentMonth;
+  const isCurrentOrFutureMonth = selectedMonth >= currentMonth;
   const [selYear, selMo] = selectedMonth.split("-").map(Number);
   const lastDay = new Date(selYear, selMo, 0).getDate();
   const monthStart = `${selectedMonth}-01`;
   const monthEnd = `${selectedMonth}-${String(lastDay).padStart(2, "0")}`;
 
   const bWhere = branchId ? " AND branch_id=?" : "", bArgs = branchId ? [branchId] : [];
-  const [[stuRow]] = await pool.query(
-    `SELECT COUNT(*) total,
-            COALESCE(SUM(CASE WHEN status='active' OR (left_at IS NOT NULL AND left_at > ?) THEN 1 ELSE 0 END), 0) active,
-            COALESCE(SUM(CASE WHEN status<>'active' AND (left_at IS NULL OR left_at <= ?) THEN 1 ELSE 0 END), 0) inactive
-     FROM students
-     WHERE COALESCE(joined_at, DATE(created_at)) <= ?${bWhere}`,
-    [monthEnd, monthEnd, monthEnd, ...bArgs]
-  );
+  const stuActiveExpr = isCurrentOrFutureMonth
+    ? "status='active'"
+    : "(status='active' OR (left_at IS NOT NULL AND left_at > ?))";
+  const stuInactiveExpr = isCurrentOrFutureMonth
+    ? "status<>'active'"
+    : "(status<>'active' AND (left_at IS NULL OR left_at <= ?))";
+  const stuQuery = isCurrentOrFutureMonth
+    ? `SELECT COUNT(*) total,
+              COALESCE(SUM(CASE WHEN ${stuActiveExpr} THEN 1 ELSE 0 END), 0) active,
+              COALESCE(SUM(CASE WHEN ${stuInactiveExpr} THEN 1 ELSE 0 END), 0) inactive
+       FROM students
+       WHERE 1=1${bWhere}`
+    : `SELECT COUNT(*) total,
+              COALESCE(SUM(CASE WHEN ${stuActiveExpr} THEN 1 ELSE 0 END), 0) active,
+              COALESCE(SUM(CASE WHEN ${stuInactiveExpr} THEN 1 ELSE 0 END), 0) inactive
+       FROM students
+       WHERE COALESCE(joined_at, DATE(created_at)) <= ?${bWhere}`;
+  const stuArgs = isCurrentOrFutureMonth ? [...bArgs] : [monthEnd, monthEnd, monthEnd, ...bArgs];
+  const [[stuRow]] = await pool.query(stuQuery, stuArgs);
+
   const [[clsRow]] = await pool.query(`SELECT COUNT(*) total, COALESCE(SUM(type='online'),0) online, COALESCE(SUM(type<>'online' OR type IS NULL),0) offline FROM classes WHERE 1=1${bWhere}`, bArgs);
+
+  const billMonthExpr = "COALESCE(NULLIF(TRIM(month),''), DATE_FORMAT(COALESCE(paid_at, due_date, created_at), '%Y-%m'))";
+  const billBranchWhere = branchId
+    ? " AND (branch_id=? OR student_id IN (SELECT id FROM students WHERE branch_id=?))"
+    : "";
+  const billBranchArgs = branchId ? [branchId, branchId] : [];
+
   const [[billRow]] = await pool.query(
     `SELECT COALESCE(SUM(status<>'paid'),0) unpaidCount,
             COALESCE(SUM(CASE WHEN status<>'paid' THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END),0) unpaidAmount,
@@ -3917,23 +3969,23 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
             COALESCE(SUM(status='overdue' OR (status='unpaid' AND due_date < CURDATE())),0) overdueCount,
             COALESCE(SUM(status='verifikasi'),0) verifikasiCount
      FROM bills
-     WHERE (month=? OR DATE_FORMAT(COALESCE(paid_at, due_date, created_at), '%Y-%m')=?)${bWhere}`,
-    [selectedMonth, selectedMonth, ...bArgs]
+     WHERE ${billMonthExpr}=?${billBranchWhere}`,
+    [selectedMonth, ...billBranchArgs]
   );
 
-  // #13 Informasi Paid & Unpaid Student (Cash vs Transfer)
+  // #13 Informasi Paid & Unpaid Student (Cash vs Transfer) - konsisten menghitung DISTINCT student_id
   const [[monthBillRow]] = await pool.query(
     `SELECT
       COUNT(DISTINCT CASE WHEN status='paid' THEN student_id END) AS paidStudentCount,
-      COALESCE(SUM(status='paid' AND (is_cash=1 OR payment_method='Cash')), 0) AS cashCount,
-      COALESCE(SUM(CASE WHEN status='paid' AND (is_cash=1 OR payment_method='Cash') THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS cashAmount,
-      COALESCE(SUM(status='paid' AND COALESCE(is_cash,0)=0 AND COALESCE(payment_method,'')<>'Cash'), 0) AS transferCount,
-      COALESCE(SUM(CASE WHEN status='paid' AND COALESCE(is_cash,0)=0 AND COALESCE(payment_method,'')<>'Cash' THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS transferAmount,
+      COUNT(DISTINCT CASE WHEN status='paid' AND (is_cash=1 OR LOWER(COALESCE(payment_method,'')) LIKE '%cash%') THEN student_id END) AS cashCount,
+      COALESCE(SUM(CASE WHEN status='paid' AND (is_cash=1 OR LOWER(COALESCE(payment_method,'')) LIKE '%cash%') THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS cashAmount,
+      COUNT(DISTINCT CASE WHEN status='paid' AND COALESCE(is_cash,0)=0 AND LOWER(COALESCE(payment_method,'')) NOT LIKE '%cash%' THEN student_id END) AS transferCount,
+      COALESCE(SUM(CASE WHEN status='paid' AND COALESCE(is_cash,0)=0 AND LOWER(COALESCE(payment_method,'')) NOT LIKE '%cash%' THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS transferAmount,
       COUNT(DISTINCT CASE WHEN status<>'paid' THEN student_id END) AS unpaidStudentCount,
       COALESCE(SUM(CASE WHEN status<>'paid' THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS unpaidMonthAmount
      FROM bills
-     WHERE (month=? OR DATE_FORMAT(COALESCE(paid_at, due_date, created_at), '%Y-%m')=?)${bWhere}`,
-    [selectedMonth, selectedMonth, ...bArgs]
+     WHERE ${billMonthExpr}=?${billBranchWhere}`,
+    [selectedMonth, ...billBranchArgs]
   );
 
   const [[leaveRow]] = await pool.query(`SELECT COUNT(*) pending FROM leaves WHERE status='pending'${bWhere}`, bArgs);
@@ -4038,28 +4090,40 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
   const billMap = Object.fromEntries(billMonthRows.map((r) => [r.m, { paid: Number(r.paid || 0), unpaid: Number(r.unpaid || 0) }]));
   const billsByMonth = months.map((m) => ({ month: m, paid: billMap[m]?.paid || 0, unpaid: billMap[m]?.unpaid || 0 }));
 
-  const [studentsByBranch] = await pool.query(`SELECT b.id, b.name, b.city, COUNT(s.id) count FROM branches b LEFT JOIN students s ON s.branch_id=b.id AND COALESCE(s.joined_at, DATE(s.created_at)) <= ? AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?)) ${branchId ? "WHERE b.id=?" : ""} GROUP BY b.id, b.name, b.city ORDER BY count DESC, b.id ASC`, [monthEnd, monthEnd, ...bArgs]);
-  const [classSummary] = await pool.query(`SELECT c.id, COALESCE(c.class_type, c.name) AS name, c.level, c.schedule, c.type, b.name AS branch_name, COUNT(s.id) AS student_count FROM classes c LEFT JOIN branches b ON b.id=c.branch_id LEFT JOIN students s ON s.class_id=c.id AND COALESCE(s.joined_at, DATE(s.created_at)) <= ? AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?)) ${branchId ? "WHERE c.branch_id=?" : ""} GROUP BY c.id, c.name, c.class_type, c.level, c.schedule, c.type, b.name ORDER BY student_count DESC, c.id DESC LIMIT 6`, [monthEnd, monthEnd, ...bArgs]);
+  const sJoinFilter = isCurrentOrFutureMonth
+    ? "s.status='active'"
+    : "COALESCE(s.joined_at, DATE(s.created_at)) <= ? AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?))";
+  const sJoinArgs = isCurrentOrFutureMonth ? [] : [monthEnd, monthEnd];
+
+  const [studentsByBranch] = await pool.query(
+    `SELECT b.id, b.name, b.city, COUNT(s.id) count FROM branches b LEFT JOIN students s ON s.branch_id=b.id AND ${sJoinFilter} ${branchId ? "WHERE b.id=?" : ""} GROUP BY b.id, b.name, b.city ORDER BY count DESC, b.id ASC`,
+    [...sJoinArgs, ...bArgs]
+  );
+  const [classSummary] = await pool.query(
+    `SELECT c.id, COALESCE(c.class_type, c.name) AS name, c.level, c.schedule, c.type, b.name AS branch_name, COUNT(s.id) AS student_count FROM classes c LEFT JOIN branches b ON b.id=c.branch_id LEFT JOIN students s ON s.class_id=c.id AND ${sJoinFilter} ${branchId ? "WHERE c.branch_id=?" : ""} GROUP BY c.id, c.name, c.class_type, c.level, c.schedule, c.type, b.name ORDER BY student_count DESC, c.id DESC LIMIT 6`,
+    [...sJoinArgs, ...bArgs]
+  );
   const [branchOptions] = HQ.includes(req.user.role) ? await pool.query("SELECT id, name FROM branches ORDER BY name ASC") : [[]];
 
-  // #13 Breakdown Paid & Unpaid per Branch
+  // #13 Breakdown Paid & Unpaid per Branch (konsisten DISTINCT student_id)
+  const blMonthExpr = "COALESCE(NULLIF(TRIM(bl.month),''), DATE_FORMAT(COALESCE(bl.paid_at, bl.due_date, bl.created_at), '%Y-%m'))";
   const [branchPaidUnpaidRows] = await pool.query(
     `SELECT b.id AS branch_id, b.name AS branch_name,
-            (SELECT COUNT(*) FROM students s WHERE s.branch_id=b.id AND COALESCE(s.joined_at, DATE(s.created_at)) <= ? AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?))) AS total_students,
-            COALESCE(SUM(bl.status='paid'), 0) AS paid_count,
-            COALESCE(SUM(bl.status='paid' AND (bl.is_cash=1 OR bl.payment_method='Cash')), 0) AS cash_count,
-            COALESCE(SUM(CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR bl.payment_method='Cash') THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS cash_amount,
-            COALESCE(SUM(bl.status='paid' AND COALESCE(bl.is_cash,0)=0 AND COALESCE(bl.payment_method,'')<>'Cash'), 0) AS transfer_count,
-            COALESCE(SUM(CASE WHEN bl.status='paid' AND COALESCE(bl.is_cash,0)=0 AND COALESCE(bl.payment_method,'')<>'Cash' THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS transfer_amount,
-            COALESCE(SUM(bl.status<>'paid' AND bl.id IS NOT NULL), 0) AS unpaid_count,
+            (SELECT COUNT(*) FROM students s WHERE s.branch_id=b.id AND ${sJoinFilter}) AS total_students,
+            COUNT(DISTINCT CASE WHEN bl.status='paid' THEN bl.student_id END) AS paid_count,
+            COUNT(DISTINCT CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR LOWER(COALESCE(bl.payment_method,'')) LIKE '%cash%') THEN bl.student_id END) AS cash_count,
+            COALESCE(SUM(CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR LOWER(COALESCE(bl.payment_method,'')) LIKE '%cash%') THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS cash_amount,
+            COUNT(DISTINCT CASE WHEN bl.status='paid' AND COALESCE(bl.is_cash,0)=0 AND LOWER(COALESCE(bl.payment_method,'')) NOT LIKE '%cash%' THEN bl.student_id END) AS transfer_count,
+            COALESCE(SUM(CASE WHEN bl.status='paid' AND COALESCE(bl.is_cash,0)=0 AND LOWER(COALESCE(bl.payment_method,'')) NOT LIKE '%cash%' THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS transfer_amount,
+            COUNT(DISTINCT CASE WHEN bl.status<>'paid' AND bl.id IS NOT NULL THEN bl.student_id END) AS unpaid_count,
             COALESCE(SUM(CASE WHEN bl.status<>'paid' AND bl.id IS NOT NULL THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS unpaid_amount
      FROM branches b
      LEFT JOIN bills bl ON (bl.branch_id=b.id OR bl.student_id IN (SELECT id FROM students WHERE branch_id=b.id))
-       AND (bl.month=? OR DATE_FORMAT(COALESCE(bl.paid_at, bl.due_date, bl.created_at), '%Y-%m')=?)
+       AND ${blMonthExpr}=?
      WHERE b.status='active' ${branchId ? "AND b.id=?" : ""}
      GROUP BY b.id, b.name
      ORDER BY b.id ASC`,
-    [monthEnd, monthEnd, selectedMonth, selectedMonth, ...bArgs]
+    [...sJoinArgs, selectedMonth, ...bArgs]
   );
 
   // #14 Grafik Pertumbuhan Siswa Setiap Cabang (Weekly & Monthly)
@@ -4074,12 +4138,11 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
        COUNT(*) AS cnt
      FROM students s
      LEFT JOIN classes c ON c.id=s.class_id
-     WHERE COALESCE(s.joined_at, DATE(s.created_at)) <= ?
-       AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?))
+     WHERE ${sJoinFilter}
        ${branchId ? "AND s.branch_id=?" : ""}
      GROUP BY class_type, level, s.branch_id
      ORDER BY class_type ASC, level ASC`,
-    [monthEnd, monthEnd, ...bArgs]
+    [...sJoinArgs, ...bArgs]
   );
   const ctlMap = new Map();
   const ctlBranchTotals = {};
@@ -4419,9 +4482,10 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
     });
   });
 
-  // Ambil daftar permohonan tutor backup yang masih aktif berstatus 'seeking' (PDF Hal 4)
+  // Ambil daftar permohonan tutor backup yang masih aktif berstatus 'seeking' (PDF Hal 4) - spesifik class_id & hari
+  const DAYS_BY_IDX = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   const [activeSeekingSubs] = await pool.query(
-    `SELECT ts.id AS substitute_id, ts.class_id, ts.original_tutor_id, ts.substitute_date, ts.reason, ts.status,
+    `SELECT ts.id AS substitute_id, ts.class_id, ts.original_tutor_id, DATE_FORMAT(ts.substitute_date, '%Y-%m-%d') AS substitute_date, ts.reason, ts.status,
             u.name AS original_tutor_name, c.level, c.branch_id
      FROM tutor_substitutes ts
      JOIN classes c ON c.id=ts.class_id
@@ -4430,7 +4494,13 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
   );
   const seekingMap = new Map();
   activeSeekingSubs.forEach((s) => {
-    seekingMap.set(Number(s.class_id), s);
+    const dt = s.substitute_date ? new Date(`${s.substitute_date}T00:00:00`) : null;
+    const dayName = dt && !Number.isNaN(dt.getTime()) ? DAYS_BY_IDX[dt.getDay()] : "";
+    if (dayName) {
+      seekingMap.set(`${Number(s.class_id)}_${dayName}`, s);
+    } else {
+      seekingMap.set(`${Number(s.class_id)}`, s);
+    }
   });
 
   results.forEach((tut) => {
@@ -4441,7 +4511,7 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
         if (!timetableMatrix[bs.day][bs.session][bId]) {
           timetableMatrix[bs.day][bs.session][bId] = [];
         }
-        const subInfo = seekingMap.get(Number(bs.class_id));
+        const subInfo = seekingMap.get(`${Number(bs.class_id)}_${bs.day}`) || seekingMap.get(`${Number(bs.class_id)}`);
         timetableMatrix[bs.day][bs.session][bId].push({
           tutor_id: tut.tutor_id,
           tutor_name: tut.tutor_name,
@@ -4480,6 +4550,7 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
 // #10 Rekap Database Siswa Format Lengkap (Gambar 2 & 3)
 app.get("/api/students-database", auth, can(STAFF), wrap(async (req, res) => {
   const branchId = req.user.role === "admin_cabang" ? req.user.branch_id : (req.query.branch_id ? Number(req.query.branch_id) : null);
+  const month = clean(req.query.month);
   const where = ["1=1"];
   const args = [];
 
@@ -4508,6 +4579,12 @@ app.get("/api/students-database", auth, can(STAFF), wrap(async (req, res) => {
     args.push(req.query.end_date);
   }
 
+  const blMonthClause = month
+    ? "AND COALESCE(NULLIF(TRIM(bl.month),''), DATE_FORMAT(COALESCE(bl.paid_at, bl.due_date, bl.created_at), '%Y-%m'))=?"
+    : "";
+  const blOrder = "ORDER BY CASE WHEN bl.status='paid' THEN 0 ELSE 1 END, bl.id DESC LIMIT 1";
+  const subArgs = month ? [month, month, month, month, month] : [];
+
   const [rows] = await pool.query(
     `SELECT s.id, s.name AS student_name, s.nickname, s.gender, s.birth_place, s.birth_date, s.school_origin, s.school_grade, s.religion, s.siblings_count, s.child_number, s.housing_complex, s.address, s.student_wa, s.parent_name, s.parent_phone, s.parent_father_name, s.parent_father_job, s.parent_mother_name, s.parent_mother_job, s.parent_religion, s.parent_education, s.parent_wa, s.marketing_source, s.reason_choosing, s.status, s.stop_reason, s.joined_at, s.created_at, s.pricelist, s.course_completed, s.certificate_delivery, s.certificate_url, s.certificate_code,
             COALESCE(c.class_type, c.name, s.class_type) AS class_name,
@@ -4515,18 +4592,18 @@ app.get("/api/students-database", auth, can(STAFF), wrap(async (req, res) => {
             c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, c.schedule,
             b.name AS branch_name,
             u.name AS tutor_name,
-            (SELECT bl.status FROM bills bl WHERE bl.student_id=s.id ORDER BY bl.id DESC LIMIT 1) AS latest_bill_status,
-            (SELECT bl.amount FROM bills bl WHERE bl.student_id=s.id ORDER BY bl.id DESC LIMIT 1) AS latest_bill_amount,
-            (SELECT bl.payment_method FROM bills bl WHERE bl.student_id=s.id ORDER BY bl.id DESC LIMIT 1) AS latest_bill_method,
-            (SELECT bl.is_cash FROM bills bl WHERE bl.student_id=s.id ORDER BY bl.id DESC LIMIT 1) AS latest_bill_is_cash,
-            (SELECT bl.paid_at FROM bills bl WHERE bl.student_id=s.id AND bl.status='paid' ORDER BY bl.id DESC LIMIT 1) AS latest_paid_at
+            (SELECT bl.status FROM bills bl WHERE bl.student_id=s.id ${blMonthClause} ${blOrder}) AS latest_bill_status,
+            (SELECT bl.amount FROM bills bl WHERE bl.student_id=s.id ${blMonthClause} ${blOrder}) AS latest_bill_amount,
+            (SELECT bl.payment_method FROM bills bl WHERE bl.student_id=s.id ${blMonthClause} ${blOrder}) AS latest_bill_method,
+            (SELECT bl.is_cash FROM bills bl WHERE bl.student_id=s.id ${blMonthClause} ${blOrder}) AS latest_bill_is_cash,
+            (SELECT bl.paid_at FROM bills bl WHERE bl.student_id=s.id AND bl.status='paid' ${blMonthClause} ORDER BY bl.id DESC LIMIT 1) AS latest_paid_at
      FROM students s
      LEFT JOIN classes c ON c.id=s.class_id
      LEFT JOIN branches b ON b.id=s.branch_id
      LEFT JOIN users u ON u.id=c.tutor_id
      WHERE ${where.join(" AND ")}
      ORDER BY COALESCE(s.joined_at, DATE(s.created_at)) DESC, s.id DESC`,
-    args
+    [...subArgs, ...args]
   );
 
   const formatted = rows.map((r, idx) => {
@@ -4711,8 +4788,8 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     cfg.fields.forEach((f) => {
       if (q[f] !== undefined && q[f] !== "") {
         if (name === "bills" && f === "month") {
-          where.push("(t.month = ? OR DATE_FORMAT(COALESCE(t.paid_at, t.due_date, t.created_at), '%Y-%m') = ?)");
-          args.push(q.month, q.month);
+          where.push("COALESCE(NULLIF(TRIM(t.month),''), DATE_FORMAT(COALESCE(t.paid_at, t.due_date, t.created_at), '%Y-%m')) = ?");
+          args.push(q.month);
         } else if (name === "bills" && f === "branch_id") {
           where.push("(t.branch_id = ? OR s.branch_id = ?)");
           args.push(q.branch_id, q.branch_id);
@@ -4916,7 +4993,15 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     if (name === "attendance" && req.user.role === "tutor") {
       if (d.class_id) {
         const [[cls]] = await pool.query("SELECT tutor_id, branch_id FROM classes WHERE id=?", [d.class_id]);
-        if (!cls || Number(cls.tutor_id) !== req.user.id) return fail(res, 403, "Anda hanya dapat mengabsen kelas Anda sendiri");
+        if (!cls) return fail(res, 404, "Kelas tidak ditemukan");
+        if (Number(cls.tutor_id) !== req.user.id) {
+          const attDate = d.date || getServerNowParts().date;
+          const [[sub]] = await pool.query(
+            "SELECT id FROM tutor_substitutes WHERE class_id=? AND backup_tutor_id=? AND substitute_date=? AND status IN ('scheduled','completed') LIMIT 1",
+            [d.class_id, req.user.id, attDate]
+          );
+          if (!sub) return fail(res, 403, "Anda hanya dapat mengabsen kelas Anda sendiri");
+        }
         if (!d.branch_id && cls.branch_id) d.branch_id = cls.branch_id;
       }
     }
