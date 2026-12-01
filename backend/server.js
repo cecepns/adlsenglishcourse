@@ -5010,39 +5010,46 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     if (name === "classes" && ["siswa", "ortu"].includes(req.user.role)) {
       const stuQuery = req.user.role === "siswa"
         ? `SELECT s.class_id, s.branch_id,
-                  COALESCE(NULLIF(TRIM(c.class_type),''), NULLIF(TRIM(c.name),''), NULLIF(TRIM(s.class_type),'')) AS class_type
+                  COALESCE(NULLIF(TRIM(c.class_type),''), NULLIF(TRIM(c.name),''), NULLIF(TRIM(s.class_type),'')) AS class_type,
+                  COALESCE(NULLIF(TRIM(c.level),''), NULLIF(TRIM(s.level),'')) AS lv
            FROM students s
            LEFT JOIN classes c ON c.id=s.class_id
            WHERE s.user_id=? OR (s.student_wa IS NOT NULL AND s.student_wa=? AND s.student_wa<>'')`
         : `SELECT s.class_id, s.branch_id,
-                  COALESCE(NULLIF(TRIM(c.class_type),''), NULLIF(TRIM(c.name),''), NULLIF(TRIM(s.class_type),'')) AS class_type
+                  COALESCE(NULLIF(TRIM(c.class_type),''), NULLIF(TRIM(c.name),''), NULLIF(TRIM(s.class_type),'')) AS class_type,
+                  COALESCE(NULLIF(TRIM(c.level),''), NULLIF(TRIM(s.level),'')) AS lv
            FROM students s
            LEFT JOIN classes c ON c.id=s.class_id
            WHERE s.parent_user_id=? OR (s.parent_phone IS NOT NULL AND s.parent_phone=? AND s.parent_phone<>'')`;
       const [stuRows] = await pool.query(stuQuery, [req.user.id, req.user.phone || "---"]);
-      const classIds = [...new Set(stuRows.map((r) => Number(r.class_id)).filter(Boolean))];
-      const branchIds = [...new Set(stuRows.map((r) => Number(r.branch_id)).filter(Boolean))];
-      const classTypes = [...new Set(stuRows.map((r) => String(r.class_type || "").trim().toLowerCase()).filter(Boolean))];
 
-      if (!stuRows.length || (!branchIds.length && !classIds.length && !classTypes.length)) {
+      const studentPredicates = [];
+      for (const sr of stuRows) {
+        if (Number(sr.class_id)) {
+          // Jika siswa sudah terdaftar ke kelas spesifik, hanya tampilkan kelas miliknya sendiri
+          studentPredicates.push("t.id = ?");
+          args.push(Number(sr.class_id));
+        } else {
+          // Fallback jika siswa belum di-assign ke class_id spesifik: cocokkan cabang + tipe kelas + level
+          const cType = String(sr.class_type || "").trim().toLowerCase();
+          const cLvl = String(sr.lv || "").trim().toLowerCase();
+          const bId = Number(sr.branch_id) || null;
+          if (bId && cType) {
+            if (cLvl) {
+              studentPredicates.push("(t.branch_id = ? AND LOWER(COALESCE(NULLIF(TRIM(t.class_type),''), NULLIF(TRIM(t.name),''))) = ? AND LOWER(COALESCE(NULLIF(TRIM(t.level),''),'')) = ?)");
+              args.push(bId, cType, cLvl);
+            } else {
+              studentPredicates.push("(t.branch_id = ? AND LOWER(COALESCE(NULLIF(TRIM(t.class_type),''), NULLIF(TRIM(t.name),''))) = ?)");
+              args.push(bId, cType);
+            }
+          }
+        }
+      }
+
+      if (!studentPredicates.length) {
         where.push("1=0");
       } else {
-        if (branchIds.length) {
-          where.push(`(t.branch_id IN (${branchIds.map(() => "?").join(",")}) OR t.branch_id IS NULL)`);
-          args.push(...branchIds);
-        }
-        const typeOrIdParts = [];
-        if (classIds.length) {
-          typeOrIdParts.push(`t.id IN (${classIds.map(() => "?").join(",")})`);
-          args.push(...classIds);
-        }
-        if (classTypes.length) {
-          typeOrIdParts.push(`LOWER(COALESCE(NULLIF(TRIM(t.class_type),''), NULLIF(TRIM(t.name),''))) IN (${classTypes.map(() => "?").join(",")})`);
-          args.push(...classTypes);
-        }
-        if (typeOrIdParts.length) {
-          where.push(`(${typeOrIdParts.join(" OR ")})`);
-        }
+        where.push(`(${studentPredicates.join(" OR ")})`);
       }
     }
     if (name === "attendance" || cfg.studentLinkScoped) {

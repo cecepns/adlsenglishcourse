@@ -133,26 +133,30 @@ export default function Meetings() {
             ))}
           </div>
 
-          <div className="hidden h-4 w-px bg-slate-200 sm:block" />
+          {!isStudentSide && (
+            <>
+              <div className="hidden h-4 w-px bg-slate-200 sm:block" />
 
-          {/* Pengelompokan Berdasarkan Type Kelas */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-bold text-slate-400 uppercase mr-1">Tipe:</span>
-            {["Semua Tipe", "Regular", "Private", "Intensive"].map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setClassTypeFilter(t)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                  classTypeFilter === t
-                    ? "bg-brand text-white shadow-xs"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+              {/* Pengelompokan Berdasarkan Type Kelas */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-400 uppercase mr-1">Tipe:</span>
+                {["Semua Tipe", "Regular", "Private", "Intensive"].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setClassTypeFilter(t)}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                      classTypeFilter === t
+                        ? "bg-brand text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
