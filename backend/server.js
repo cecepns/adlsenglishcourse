@@ -714,9 +714,9 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
       )
     : [[]];
 
-  // #4: Ortu tidak melihat nama tutor & link meeting
+  // #4: Ortu tidak melihat nama tutor, tetapi tetap melihat link class meeting sesuai kelas/cabangnya
   const students = rawStudents.map((s) => ({
-    ...(isParent ? { ...s, tutor_name: null, meeting_url: null } : s),
+    ...(isParent ? { ...s, tutor_name: null } : s),
     pricelist: Number(s.pricelist || s.latest_bill_amount || 0),
   }));
 
@@ -5007,6 +5007,44 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
         args.push(...branchIds);
       }
     }
+    if (name === "classes" && ["siswa", "ortu"].includes(req.user.role)) {
+      const stuQuery = req.user.role === "siswa"
+        ? `SELECT s.class_id, s.branch_id,
+                  COALESCE(NULLIF(TRIM(c.class_type),''), NULLIF(TRIM(c.name),''), NULLIF(TRIM(s.class_type),'')) AS class_type
+           FROM students s
+           LEFT JOIN classes c ON c.id=s.class_id
+           WHERE s.user_id=? OR (s.student_wa IS NOT NULL AND s.student_wa=? AND s.student_wa<>'')`
+        : `SELECT s.class_id, s.branch_id,
+                  COALESCE(NULLIF(TRIM(c.class_type),''), NULLIF(TRIM(c.name),''), NULLIF(TRIM(s.class_type),'')) AS class_type
+           FROM students s
+           LEFT JOIN classes c ON c.id=s.class_id
+           WHERE s.parent_user_id=? OR (s.parent_phone IS NOT NULL AND s.parent_phone=? AND s.parent_phone<>'')`;
+      const [stuRows] = await pool.query(stuQuery, [req.user.id, req.user.phone || "---"]);
+      const classIds = [...new Set(stuRows.map((r) => Number(r.class_id)).filter(Boolean))];
+      const branchIds = [...new Set(stuRows.map((r) => Number(r.branch_id)).filter(Boolean))];
+      const classTypes = [...new Set(stuRows.map((r) => String(r.class_type || "").trim().toLowerCase()).filter(Boolean))];
+
+      if (!stuRows.length || (!branchIds.length && !classIds.length && !classTypes.length)) {
+        where.push("1=0");
+      } else {
+        if (branchIds.length) {
+          where.push(`(t.branch_id IN (${branchIds.map(() => "?").join(",")}) OR t.branch_id IS NULL)`);
+          args.push(...branchIds);
+        }
+        const typeOrIdParts = [];
+        if (classIds.length) {
+          typeOrIdParts.push(`t.id IN (${classIds.map(() => "?").join(",")})`);
+          args.push(...classIds);
+        }
+        if (classTypes.length) {
+          typeOrIdParts.push(`LOWER(COALESCE(NULLIF(TRIM(t.class_type),''), NULLIF(TRIM(t.name),''))) IN (${classTypes.map(() => "?").join(",")})`);
+          args.push(...classTypes);
+        }
+        if (typeOrIdParts.length) {
+          where.push(`(${typeOrIdParts.join(" OR ")})`);
+        }
+      }
+    }
     if (name === "attendance" || cfg.studentLinkScoped) {
       if (req.user.role === "siswa") {
         where.push("(s.user_id = ? OR (s.student_wa IS NOT NULL AND s.student_wa = ? AND s.student_wa <> ''))");
@@ -5053,11 +5091,11 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     const [[{ total }]] = await pool.query(`SELECT COUNT(*) total FROM ${name} t ${cfg.join || ""} ${w}`, args);
     const [rawRows] = await pool.query(`SELECT ${cfg.select || "t.*"} FROM ${name} t ${cfg.join || ""} ${w} ORDER BY t.${sort} ${order} LIMIT ? OFFSET ?`, [...args, limit, (page - 1) * limit]);
 
-    // #4 Sembunyikan nama tutor & link meeting dari Portal Ortu
+    // #4 Sembunyikan nama tutor dari Portal Ortu (link class meeting tetap ditampilkan)
     let rows = rawRows;
     if (req.user.role === "ortu") {
       if (name === "classes") {
-        rows = rawRows.map((r) => ({ ...r, tutor_id: null, tutor_name: null, meeting_url: null }));
+        rows = rawRows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
       } else if (name === "learning_reports") {
         rows = rawRows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
       }

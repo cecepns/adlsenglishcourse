@@ -67,7 +67,7 @@ const NAV_ITEMS = [
   { to: "/placement-test-admin", label: "Placement Test", icon: FileQuestion, roles: [...STAFF, "tutor"] },
   { to: "/speaking-progress", label: "Speaking Before-After", icon: Sparkles, roles: [...STAFF, "tutor"] },
   { to: "/classes", label: "Kelas", icon: School, roles: [...STAFF, "tutor"] },
-  { to: "/meetings", label: "Meeting Online", icon: Video, roles: [...STAFF, "tutor"] },
+  { to: "/meetings", label: "Meeting Online", icon: Video, roles: ALL },
   { to: "/audio", label: "Audio Listening", icon: Headphones, roles: ALL },
   { to: "/lesson_materials", label: "Materi Pembelajaran", icon: FileText, roles: [...STAFF, "tutor"] },
   {

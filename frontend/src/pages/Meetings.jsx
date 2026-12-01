@@ -12,9 +12,11 @@ const STAFF = ["owner", "admin_pusat", "admin_cabang"];
 
 export default function Meetings() {
   const { user } = useAuth();
+  const isStudentSide = ["siswa", "ortu"].includes(user?.role);
+  const isParent = user?.role === "ortu";
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterType, setFilterType] = useState("online");
+  const [filterType, setFilterType] = useState(() => (isStudentSide ? "all" : "online"));
   const [classTypeFilter, setClassTypeFilter] = useState("Semua Tipe");
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 300);
@@ -80,7 +82,11 @@ export default function Meetings() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Class Meeting Online</h1>
-          <p className="text-sm text-slate-500">Ruang kelas online resmi ADLS English Course untuk Tutor dan Siswa</p>
+          <p className="text-sm text-slate-500">
+            {isStudentSide
+              ? "Menampilkan link class meeting resmi ADLS yang sesuai dengan cabang dan tipe kelas Anda"
+              : "Ruang kelas online resmi ADLS English Course untuk Tutor dan Siswa"}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -186,8 +192,9 @@ export default function Meetings() {
                   </h3>
                   <p className="mt-0.5 text-xs font-semibold text-brand">{c.level || "Umum"}</p>
                   <div className="mt-3 space-y-1 text-xs text-slate-600">
+                    <div><span className="font-semibold">Type Kelas:</span> {c.class_type || c.name || "-"}</div>
                     <div><span className="font-semibold">Jadwal:</span> {c.schedule || "-"}</div>
-                    <div><span className="font-semibold">Tutor:</span> {c.tutor_name || "-"}</div>
+                    {!isParent && <div><span className="font-semibold">Tutor:</span> {c.tutor_name || "-"}</div>}
                     <div><span className="font-semibold">Cabang:</span> {c.branch_name || "Pusat"}</div>
                   </div>
                 </div>

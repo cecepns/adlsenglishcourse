@@ -535,7 +535,7 @@ export default function PortalDashboard() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {isParent ? (
           <Link
             to="/bills"
@@ -570,6 +570,13 @@ export default function PortalDashboard() {
             </div>
           </Link>
         )}
+        <Link to="/meetings" className="card flex items-center gap-3 p-4 transition hover:border-brand">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600"><Video size={20} /></span>
+          <div>
+            <div className="text-sm font-bold text-slate-900">Link Meet Online</div>
+            <div className="text-xs text-slate-500">Kelas sesuai cabang &amp; tipe Anda</div>
+          </div>
+        </Link>
         <Link to="/videos" className="card flex items-center gap-3 p-4 transition hover:border-brand">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Film size={20} /></span>
           <div>
@@ -1033,24 +1040,31 @@ export default function PortalDashboard() {
                       <div><span className="font-semibold text-slate-500">Cabang:</span> <b>{s.branch_name || "-"}</b></div>
                     </div>
 
-                    {/* Sembunyikan Nama Tutor & Link Meeting dari Portal Ortu per #4 */}
+                    {/* Sembunyikan Nama Tutor dari Portal Ortu per #4 (Link Meeting tetap tampil) */}
                     {!isParent && s.tutor_name && (
                       <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
                         <span><span className="font-semibold text-slate-500">Tutor:</span> <b>{s.tutor_name}</b></span>
                       </div>
                     )}
-                    {!isParent && s.meeting_url && /^https?:\/\//i.test(s.meeting_url) && (
-                      <div className="mt-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {s.meeting_url && /^https?:\/\//i.test(s.meeting_url) ? (
                         <a
                           href={s.meeting_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-brand-dark transition"
                         >
-                          <ExternalLink size={13} /> Link Class Meeting
+                          <ExternalLink size={13} /> Gabung Link Class Meeting
                         </a>
-                      </div>
-                    )}
+                      ) : (
+                        <Link
+                          to="/meetings"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand-100 transition"
+                        >
+                          <Video size={13} /> Lihat Link Meeting Kelas
+                        </Link>
+                      )}
+                    </div>
 
                     {/* #7 Fitur Reschedule Khusus Kelas Private */}
                     {isPrivate && (

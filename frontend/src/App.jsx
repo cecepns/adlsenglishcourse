@@ -59,7 +59,7 @@ export default function App() {
         <Route path="placement-test-admin" element={[...STAFF, "tutor"].includes(user?.role) ? <PlacementTestAdmin /> : <Navigate to="/" replace />} />
         <Route path="speaking-progress" element={[...STAFF, "tutor"].includes(user?.role) ? <SpeakingProgressPage /> : <Navigate to="/" replace />} />
         <Route path="tutor-portal" element={user?.role === "tutor" ? <TutorDashboard /> : <Navigate to="/" replace />} />
-        <Route path="meetings" element={user?.role === "ortu" ? <Navigate to="/" replace /> : <Meetings />} />
+        <Route path="meetings" element={<Meetings />} />
         <Route path="audio" element={<AudioListening />} />
         <Route path="lesson_materials" element={<LessonMaterials />} />
         <Route path="students-database" element={isStaff ? <StudentsDatabase /> : <Navigate to="/" replace />} />
