@@ -33,6 +33,7 @@ export default function StudentsDatabase() {
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState(() => searchParams.get("branch_id") || "");
   const [paymentFilter, setPaymentFilter] = useState(() => searchParams.get("payment") || "");
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "");
   const [monthFilter, setMonthFilter] = useState(() => searchParams.get("month") || "");
   const [sortOrder, setSortOrder] = useState("desc");
   const [startDate, setStartDate] = useState("");
@@ -42,9 +43,11 @@ export default function StudentsDatabase() {
   useEffect(() => {
     const qBranch = searchParams.get("branch_id");
     const qPayment = searchParams.get("payment");
+    const qStatus = searchParams.get("status");
     const qMonth = searchParams.get("month");
     if (qBranch !== null && qBranch !== branchFilter) setBranchFilter(qBranch);
     if (qPayment !== null && qPayment !== paymentFilter) setPaymentFilter(qPayment);
+    if (qStatus !== null && qStatus !== statusFilter) setStatusFilter(qStatus);
     if (qMonth !== null && qMonth !== monthFilter) setMonthFilter(qMonth);
   }, [searchParams]);
   const [editPriceStudent, setEditPriceStudent] = useState(null);
@@ -127,14 +130,15 @@ export default function StudentsDatabase() {
         (row.branch_name && row.branch_name.toLowerCase().includes(q));
 
       const matchPay = !paymentFilter || row.payment_status === paymentFilter;
-      return matchSearch && matchPay;
+      const matchStatus = !statusFilter || row.status === statusFilter;
+      return matchSearch && matchPay && matchStatus;
     });
     return [...list].sort((a, b) => {
       const da = a.joined_at || "";
       const db = b.joined_at || "";
       return sortOrder === "asc" ? da.localeCompare(db) : db.localeCompare(da);
     });
-  }, [data, search, paymentFilter, sortOrder]);
+  }, [data, search, paymentFilter, statusFilter, sortOrder]);
 
   const exportCsv = () => {
     if (!filtered.length) return toast.error("Tidak ada data untuk diekspor");
@@ -294,6 +298,23 @@ export default function StudentsDatabase() {
 
           <select
             className="input !h-9.5 !w-auto text-xs rounded-xl"
+            value={statusFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setStatusFilter(val);
+              const next = new URLSearchParams(searchParams);
+              if (val) next.set("status", val);
+              else next.delete("status");
+              setSearchParams(next, { replace: true });
+            }}
+          >
+            <option value="">Semua Status Siswa</option>
+            <option value="active">Hanya Siswa Aktif</option>
+            <option value="inactive">Nonaktif / Keluar</option>
+          </select>
+
+          <select
+            className="input !h-9.5 !w-auto text-xs rounded-xl"
             value={paymentFilter}
             onChange={(e) => {
               const val = e.target.value;
@@ -343,21 +364,28 @@ export default function StudentsDatabase() {
       </div>
 
       {/* Ringkasan Counter Siswa & Pembayaran (Sinkron dengan Dashboard) */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 font-bold text-slate-700 shadow-2xs">
-          Ditampilkan: <b className="text-brand">{filtered.length} Siswa</b>
-          {data.length !== filtered.length && <span className="text-slate-400 font-normal">(dari {data.length} total)</span>}
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 font-bold text-sky-800">
-          Siswa Aktif: <b>{data.filter((r) => r.status === "active").length}</b>
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-bold text-emerald-800">
-          Lunas (Paid){monthFilter ? ` ${monthFilter}` : ""}: <b>{data.filter((r) => r.payment_status === "Paid").length}</b>
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-bold text-rose-800">
-          Belum Lunas{monthFilter ? ` ${monthFilter}` : ""}: <b>{data.filter((r) => r.payment_status !== "Paid").length}</b>
-        </span>
-      </div>
+      {(() => {
+        const scopeRows = statusFilter ? data.filter((r) => r.status === statusFilter) : data;
+        const paidCnt = scopeRows.filter((r) => r.payment_status === "Paid").length;
+        const unpaidCnt = scopeRows.filter((r) => r.payment_status !== "Paid").length;
+        return (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 font-bold text-slate-700 shadow-2xs">
+              Ditampilkan: <b className="text-brand">{filtered.length} Siswa</b>
+              {scopeRows.length !== filtered.length && <span className="text-slate-400 font-normal">(dari {scopeRows.length} siswa)</span>}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 font-bold text-sky-800">
+              Siswa Aktif: <b>{data.filter((r) => r.status === "active").length}</b>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-bold text-emerald-800">
+              Lunas (Paid){monthFilter ? ` ${monthFilter}` : ""}: <b>{paidCnt}</b>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-bold text-rose-800">
+              Belum Lunas{monthFilter ? ` ${monthFilter}` : ""}: <b>{unpaidCnt}</b>
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Excel Table Layout */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

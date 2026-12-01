@@ -51,22 +51,26 @@ export default function ResourcePage({ resource: cfg }) {
   const [branches, setBranches] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-
-  useEffect(() => {
-    const qBranch = searchParams.get("branch_id");
-    const qStatus = searchParams.get("status");
-    if (qBranch !== null && qBranch !== branchId) setBranchId(qBranch);
-    if (qStatus !== null && qStatus !== statusFilter) setStatusFilter(qStatus);
-  }, [searchParams]);
   const [modal, setModal] = useState(null); // { row? }
   const [saving, setSaving] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState(null);
   const [decisionModal, setDecisionModal] = useState(null); // { row, status, notes }
 
   // Filter Rentang Tanggal & Download Excel (Admin & Tutor)
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(() => searchParams.get("start_date") || "");
+  const [endDate, setEndDate] = useState(() => searchParams.get("end_date") || "");
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    const qBranch = searchParams.get("branch_id");
+    const qStatus = searchParams.get("status");
+    const qStart = searchParams.get("start_date");
+    const qEnd = searchParams.get("end_date");
+    if (qBranch !== null && qBranch !== branchId) setBranchId(qBranch);
+    if (qStatus !== null && qStatus !== statusFilter) setStatusFilter(qStatus);
+    if (qStart !== null && qStart !== startDate) setStartDate(qStart);
+    if (qEnd !== null && qEnd !== endDate) setEndDate(qEnd);
+  }, [searchParams]);
 
   // Switcher Anak khusus Orang Tua (Multi-Anak)
   const [studentIdFilter, setStudentIdFilter] = useState("");
@@ -662,6 +666,10 @@ export default function ResourcePage({ resource: cfg }) {
                 onChange={(val) => {
                   setStartDate(val);
                   setPage(1);
+                  const next = new URLSearchParams(searchParams);
+                  if (val) next.set("start_date", val);
+                  else next.delete("start_date");
+                  setSearchParams(next, { replace: true });
                 }}
               />
               <span className="text-slate-400 font-bold text-[11px]">-</span>
@@ -674,6 +682,10 @@ export default function ResourcePage({ resource: cfg }) {
                 onChange={(val) => {
                   setEndDate(val);
                   setPage(1);
+                  const next = new URLSearchParams(searchParams);
+                  if (val) next.set("end_date", val);
+                  else next.delete("end_date");
+                  setSearchParams(next, { replace: true });
                 }}
               />
               {(startDate || endDate) && (
@@ -683,6 +695,10 @@ export default function ResourcePage({ resource: cfg }) {
                     setStartDate("");
                     setEndDate("");
                     setPage(1);
+                    const next = new URLSearchParams(searchParams);
+                    next.delete("start_date");
+                    next.delete("end_date");
+                    setSearchParams(next, { replace: true });
                   }}
                   className="rounded-md p-0.5 text-slate-400 hover:bg-slate-200 hover:text-rose-600 transition"
                   title="Reset Rentang Tanggal"

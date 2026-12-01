@@ -282,7 +282,13 @@ export default function Dashboard() {
 
   const unpaidStudents = stats?.unpaidStudents || {};
   const unpaidCount = Number(unpaidStudents.count ?? unpaidStudents.total ?? 0);
+  const unpaidBillCount = Number(unpaidStudents.billCount ?? unpaidCount);
+  const unpaidNoBillCount = Number(unpaidStudents.noBillCount ?? 0);
   const unpaidAmount = Number(unpaidStudents.amount ?? 0);
+
+  const [selY, selM] = (selectedMonth || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`).split("-").map(Number);
+  const selMonthStart = `${selY}-${String(selM).padStart(2, "0")}-01`;
+  const selMonthEnd = `${selY}-${String(selM).padStart(2, "0")}-${String(new Date(selY, selM, 0).getDate()).padStart(2, "0")}`;
 
   const branchPaidUnpaid = stats?.branchPaidUnpaid || [];
   const classTypeLevelBreakdown = stats?.classTypeLevelBreakdown || { branches: [], rows: [], branchTotals: {}, grandTotal: 0 };
@@ -443,7 +449,7 @@ export default function Dashboard() {
           value={stats ? (stats.newStudents ?? stats.newStudentsThisMonth ?? 0) : "…"}
           sub={stats ? `${stats.outStudents ?? stats.studentsOutThisMonth ?? 0} siswa berhenti (out)` : ""}
           color="emerald"
-          to="/students"
+          to={`/students?start_date=${selMonthStart}&end_date=${selMonthEnd}${branchId ? `&branch_id=${branchId}` : ""}`}
         />
 
         {/* Paid Students: Cash vs Transfer */}
@@ -459,7 +465,7 @@ export default function Dashboard() {
               : ""
           }
           color="emerald"
-          to={`/students-database?payment=Paid&month=${selectedMonth}${branchId ? `&branch_id=${branchId}` : ""}`}
+          to={`/students-database?payment=Paid&status=active&month=${selectedMonth}${branchId ? `&branch_id=${branchId}` : ""}`}
         />
 
         {/* Unpaid Students */}
@@ -467,9 +473,21 @@ export default function Dashboard() {
           icon={UserX}
           label="Siswa Belum Bayar"
           value={stats ? `${unpaidCount} Siswa` : "…"}
-          sub={stats ? (isOwner ? `Tunggakan: ${rp(unpaidAmount)}` : "") : ""}
+          sub={
+            stats
+              ? unpaidNoBillCount > 0
+                ? `${unpaidBillCount} tagihan · ${unpaidNoBillCount} blm dibuat${isOwner ? ` · ${rp(unpaidAmount)}` : ""}`
+                : isOwner
+                ? `Tunggakan: ${rp(unpaidAmount)}`
+                : ""
+              : ""
+          }
           color="rose"
-          to={`/bills?status=unpaid&month=${selectedMonth}${branchId ? `&branch_id=${branchId}` : ""}`}
+          to={
+            unpaidNoBillCount > 0
+              ? `/students-database?payment=Not%20Paid&status=active&month=${selectedMonth}${branchId ? `&branch_id=${branchId}` : ""}`
+              : `/bills?status=unpaid&month=${selectedMonth}${branchId ? `&branch_id=${branchId}` : ""}`
+          }
         />
 
         {!isOwner && (

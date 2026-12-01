@@ -310,32 +310,40 @@ export default function PortalDashboard() {
   const announcements = data?.announcements || [];
   const pct = Math.min(100, Math.round((ach.progressToNext / 20) * 100));
 
-  // SPP Reminder: Pada / setelah tanggal 25 bila ada tagihan belum lunas
-  const isLateMonth = new Date().getDate() >= 25;
-  const showSppReminder = isLateMonth && bills.unpaidCount > 0;
+  // SPP Reminder: Pada / setelah tanggal 25 bila ada tagihan belum lunas (otomatis kedip-kedip merah!)
+  const serverDay = Number(bills?.serverDay || new Date().getDate());
+  const isLateMonth = serverDay >= 25;
+  const showSppReminder = isLateMonth && (bills.unpaidCount > 0 || bills.hasUnpaidSpp);
+  const unpaidMonthsList = Array.isArray(bills?.unpaidMonths) && bills.unpaidMonths.length > 0
+    ? bills.unpaidMonths.join(", ")
+    : "";
 
   return (
     <div className="space-y-5">
-      {/* Banner Reminder Pembayaran SPP (Mulai tgl 25) */}
+      {/* Banner Reminder Pembayaran SPP (Mulai tgl 25 otomatis terbit & kedip-kedip merah) */}
       {showSppReminder && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center">
+        <div className="animate-pulse flex flex-col items-start justify-between gap-3 rounded-2xl border-2 border-red-500 bg-red-50/95 p-4 shadow-lg shadow-red-200/70 ring-2 ring-red-400/50 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-200 text-amber-900">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-sm">
               <AlertTriangle size={22} />
             </span>
             <div>
-              <div className="text-sm font-extrabold text-amber-900">
-                Pengingat Pembayaran SPP (Periode Akhir Bulan)
+              <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-red-900">
+                <span>Notifikasi Tagihan SPP Otomatis (Mulai Tanggal 25)</span>
+                <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                  Segera Bayar
+                </span>
               </div>
-              <p className="text-xs text-amber-800">
-                Hari ini sudah memasuki tanggal 25 atau lebih. Anda memiliki <b>{bills.unpaidCount} tagihan SPP</b> belum lunas{" "}
-                (Total: <b>{rp(bills.unpaidAmount)}</b>). Mohon segera melakukan pembayaran sebelum batas tempo.
+              <p className="mt-0.5 text-xs text-red-800">
+                Tagihan SPP {unpaidMonthsList ? `(Periode ${unpaidMonthsList}) ` : ""}sudah aktif. Anda memiliki{" "}
+                <b>{Math.max(1, Number(bills.unpaidCount || 0))} tagihan SPP</b> belum lunas (Total:{" "}
+                <b>{rp(bills.unpaidAmount || bills.latestPricelist)}</b>). Mohon segera lakukan pembayaran sebelum jatuh tempo tanggal 10.
               </p>
             </div>
           </div>
           <Link
             to="/bills"
-            className="inline-flex items-center gap-1 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-red-700"
           >
             <CreditCard size={14} /> Bayar Sekarang
           </Link>

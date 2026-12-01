@@ -682,13 +682,15 @@ app.get("/api/my-students", auth, wrap(async (req, res) => {
 
 // Portal Siswa & Ortu (Multi-anak #19, Pembatasan field Ortu #4, E-Sertifikat #16)
 app.get("/api/portal-summary", auth, wrap(async (req, res) => {
+  await ensureScheduledMonthlyBillingIfDue(false);
   const isPortal = ["siswa", "ortu"].includes(req.user.role);
   const isParent = req.user.role === "ortu";
   const selectedStudentId = req.query.student_id ? Number(req.query.student_id) : null;
   const startDate = clean(req.query.start_date);
   const endDate = clean(req.query.end_date);
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const srvParts = getServerNowParts();
+  const currentMonth = srvParts.date.slice(0, 7);
+  const serverDay = Number(srvParts.date.slice(8, 10)) || new Date().getDate();
 
   const [rawStudents] = isPortal
     ? await pool.query(
@@ -747,6 +749,10 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
       `SELECT COUNT(*) cnt FROM bills WHERE student_id IN (${ph}) AND status='paid' AND (month=? OR DATE_FORMAT(COALESCE(paid_at, due_date, created_at), '%Y-%m')=?)`,
       [...activeStuIds, currentMonth, currentMonth]
     );
+    const [unpaidMonthRows] = await pool.query(
+      `SELECT DISTINCT month FROM bills WHERE student_id IN (${ph}) AND status IN ('unpaid','overdue') AND month IS NOT NULL AND month <> '' ORDER BY month ASC`,
+      activeStuIds
+    );
     const paidThisMonth = Number(paidMonthR.cnt || 0) > 0;
     const unpaidCnt = Number(billR.unpaidCount || 0);
     const unpaidAmt = Number(billR.unpaidAmount || 0);
@@ -759,6 +765,8 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
       latestPricelist: totalPricelist,
       paidThisMonth,
       hasUnpaidSpp,
+      serverDay,
+      unpaidMonths: unpaidMonthRows.map((r) => r.month),
     };
 
     const repWhere = [`lr.student_id IN (${ph})`], repArgs = [...activeStuIds];
@@ -3575,26 +3583,95 @@ app.delete("/api/bills/bank-accounts/:id", auth, can(["owner"]), wrap(async (req
   res.json({ success: true, message: "Rekening bank berhasil dihapus" });
 }));
 
+async function generateMonthlyBills({ month, fallbackAmount = 400000, dueDate = null, title = null, branchId = null, forceUniformAmount = false }) {
+  const targetMonth = clean(month) || getServerNowParts().date.slice(0, 7);
+  const targetDue = clean(dueDate) || `${targetMonth}-10`;
+  const targetTitle = clean(title) || `SPP Bulan ${targetMonth}`;
+
+  const where = ["s.status='active'"], args = [];
+  if (branchId) {
+    where.push("s.branch_id=?");
+    args.push(Number(branchId));
+  }
+  const [students] = await pool.query(
+    `SELECT s.id, s.branch_id, s.pricelist,
+            (SELECT sph.price FROM student_pricelist_history sph
+             WHERE sph.student_id=s.id AND sph.effective_month <= ?
+             ORDER BY sph.effective_month DESC LIMIT 1) AS hist_price
+     FROM students s
+     WHERE ${where.join(" AND ")}`,
+    [targetMonth, ...args]
+  );
+
+  let created = 0;
+  for (const s of students) {
+    const [[exists]] = await pool.query(
+      "SELECT id FROM bills WHERE student_id=? AND (month=? OR title=?)",
+      [s.id, targetMonth, targetTitle]
+    );
+    if (!exists) {
+      const stuPrice = s.hist_price !== null && s.hist_price !== undefined
+        ? Number(s.hist_price)
+        : (s.pricelist !== null && s.pricelist !== undefined && Number(s.pricelist) > 0 ? Number(s.pricelist) : Number(fallbackAmount) || 400000);
+      const billAmount = forceUniformAmount ? (Number(fallbackAmount) || stuPrice) : stuPrice;
+      await pool.query(
+        "INSERT INTO bills(student_id,title,month,amount,due_date,status,branch_id) VALUES(?,?,?,?,?,'unpaid',?)",
+        [s.id, targetTitle, targetMonth, billAmount, targetDue, s.branch_id]
+      );
+      created++;
+    }
+  }
+  return { created, month: targetMonth };
+}
+
+let lastAutoBillingCheckAt = 0;
+let autoBillingRunning = false;
+async function ensureScheduledMonthlyBillingIfDue(force = false) {
+  if (autoBillingRunning) return;
+  const nowMs = Date.now();
+  if (!force && nowMs - lastAutoBillingCheckAt < 15 * 60 * 1000) return; // throttle max tiap 15 menit
+  autoBillingRunning = true;
+  lastAutoBillingCheckAt = nowMs;
+  try {
+    const now = getServerNowParts();
+    const [yr, mo, dy] = now.date.split("-").map(Number);
+    // Mulai tanggal 25 tiap bulan: otomatis terbitkan tagihan SPP bulan berikutnya untuk semua siswa aktif
+    if (dy >= 25) {
+      const nextDate = new Date(yr, mo, 1); // JS month 0-indexed: mo adalah bulan berikutnya
+      const nextMonth = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, "0")}`;
+      const res = await generateMonthlyBills({ month: nextMonth });
+      if (res.created > 0) {
+        console.log(`[auto-billing tgl 25] ${res.created} tagihan SPP otomatis dibuat untuk ${nextMonth}`);
+      }
+    }
+  } catch (e) {
+    console.error("[auto-billing] error:", e.message);
+  } finally {
+    autoBillingRunning = false;
+  }
+}
+
 app.post("/api/bills/generate", auth, can(STAFF), wrap(async (req, res) => {
   const month = clean(req.body.month) || getServerNowParts().date.slice(0, 7);
   const amount = Number(req.body.amount) || 400000;
   const dueDate = clean(req.body.due_date) || `${month}-10`;
   const title = clean(req.body.title) || `SPP Bulan ${month}`;
   const branchId = req.user.role === "admin_cabang" ? req.user.branch_id : (req.body.branch_id ? Number(req.body.branch_id) : null);
+  const forceUniformAmount = Boolean(req.body.force_uniform_amount);
 
-  const where = ["status='active'"], args = [];
-  if (branchId) { where.push("branch_id=?"); args.push(branchId); }
-  const [students] = await pool.query(`SELECT id, branch_id FROM students WHERE ${where.join(" AND ")}`, args);
-
-  let created = 0;
-  for (const s of students) {
-    const [[exists]] = await pool.query("SELECT id FROM bills WHERE student_id=? AND (month=? OR title=?)", [s.id, month, title]);
-    if (!exists) {
-      await pool.query("INSERT INTO bills(student_id,title,month,amount,due_date,status,branch_id) VALUES(?,?,?,?,?,'unpaid',?)", [s.id, title, month, amount, dueDate, s.branch_id]);
-      created++;
-    }
-  }
-  res.status(201).json({ success: true, message: `${created} tagihan SPP berhasil dibuat untuk periode ${month}`, data: { created } });
+  const result = await generateMonthlyBills({
+    month,
+    fallbackAmount: amount,
+    dueDate,
+    title,
+    branchId,
+    forceUniformAmount,
+  });
+  res.status(201).json({
+    success: true,
+    message: `${result.created} tagihan SPP berhasil dibuat untuk periode ${result.month}`,
+    data: { created: result.created },
+  });
 }));
 
 app.post("/api/bills/:id/pay", auth, wrap(async (req, res) => {
@@ -3921,6 +3998,7 @@ app.post("/api/payroll/pay", auth, can(HQ), wrap(async (req, res) => {
 }));
 
 app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
+  await ensureScheduledMonthlyBillingIfDue(false);
   const isOwner = req.user.role === "owner";
   const branchId = req.user.role === "admin_cabang" ? req.user.branch_id : (req.query.branch_id ? Number(req.query.branch_id) || null : null);
   const now = new Date();
@@ -3956,10 +4034,16 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
   const [[clsRow]] = await pool.query(`SELECT COUNT(*) total, COALESCE(SUM(type='online'),0) online, COALESCE(SUM(type<>'online' OR type IS NULL),0) offline FROM classes WHERE 1=1${bWhere}`, bArgs);
 
   const billMonthExpr = "COALESCE(NULLIF(TRIM(month),''), DATE_FORMAT(COALESCE(paid_at, due_date, created_at), '%Y-%m'))";
+  const blMonthExpr = "COALESCE(NULLIF(TRIM(bl.month),''), DATE_FORMAT(COALESCE(bl.paid_at, bl.due_date, bl.created_at), '%Y-%m'))";
   const billBranchWhere = branchId
     ? " AND (branch_id=? OR student_id IN (SELECT id FROM students WHERE branch_id=?))"
     : "";
   const billBranchArgs = branchId ? [branchId, branchId] : [];
+
+  const sJoinFilter = isCurrentOrFutureMonth
+    ? "s.status='active'"
+    : "COALESCE(s.joined_at, DATE(s.created_at)) <= ? AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?))";
+  const sJoinArgs = isCurrentOrFutureMonth ? [] : [monthEnd, monthEnd];
 
   const [[billRow]] = await pool.query(
     `SELECT COALESCE(SUM(status<>'paid'),0) unpaidCount,
@@ -3973,15 +4057,41 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
     [selectedMonth, ...billBranchArgs]
   );
 
-  // #13 Informasi Paid & Unpaid Student (Cash vs Transfer) - konsisten menghitung DISTINCT student_id
+  // #13 Informasi Paid & Unpaid Student (Balance terhadap Siswa Aktif: Lunas + Belum Bayar = Siswa Aktif)
+  const [activeStuBillAgg] = await pool.query(
+    `SELECT s.id,
+            MAX(CASE WHEN bl.status='paid' THEN 1 ELSE 0 END) AS is_paid,
+            MAX(CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR LOWER(COALESCE(bl.payment_method,'')) LIKE '%cash%') THEN 1 ELSE 0 END) AS is_cash_paid,
+            MAX(CASE WHEN bl.status<>'paid' AND bl.id IS NOT NULL THEN 1 ELSE 0 END) AS has_unpaid_bill,
+            MAX(bl.id) AS any_bill_id
+     FROM students s
+     LEFT JOIN bills bl ON bl.student_id=s.id AND ${blMonthExpr}=?
+     WHERE ${sJoinFilter}${branchId ? " AND s.branch_id=?" : ""}
+     GROUP BY s.id`,
+    [selectedMonth, ...sJoinArgs, ...bArgs]
+  );
+  let activePaidCount = 0;
+  let activeCashPaidCount = 0;
+  let activeTransferPaidCount = 0;
+  let activeUnpaidBillCount = 0;
+  let activeNoBillCount = 0;
+  for (const r of activeStuBillAgg) {
+    if (Number(r.is_paid) === 1) {
+      activePaidCount++;
+      if (Number(r.is_cash_paid) === 1) activeCashPaidCount++;
+      else activeTransferPaidCount++;
+    } else if (Number(r.has_unpaid_bill) === 1) {
+      activeUnpaidBillCount++;
+    } else {
+      activeNoBillCount++;
+    }
+  }
+  const activeUnpaidTotalCount = activeUnpaidBillCount + activeNoBillCount;
+
   const [[monthBillRow]] = await pool.query(
     `SELECT
-      COUNT(DISTINCT CASE WHEN status='paid' THEN student_id END) AS paidStudentCount,
-      COUNT(DISTINCT CASE WHEN status='paid' AND (is_cash=1 OR LOWER(COALESCE(payment_method,'')) LIKE '%cash%') THEN student_id END) AS cashCount,
       COALESCE(SUM(CASE WHEN status='paid' AND (is_cash=1 OR LOWER(COALESCE(payment_method,'')) LIKE '%cash%') THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS cashAmount,
-      COUNT(DISTINCT CASE WHEN status='paid' AND COALESCE(is_cash,0)=0 AND LOWER(COALESCE(payment_method,'')) NOT LIKE '%cash%' THEN student_id END) AS transferCount,
       COALESCE(SUM(CASE WHEN status='paid' AND COALESCE(is_cash,0)=0 AND LOWER(COALESCE(payment_method,'')) NOT LIKE '%cash%' THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS transferAmount,
-      COUNT(DISTINCT CASE WHEN status<>'paid' THEN student_id END) AS unpaidStudentCount,
       COALESCE(SUM(CASE WHEN status<>'paid' THEN GREATEST(0, amount - COALESCE(discount,0)) ELSE 0 END), 0) AS unpaidMonthAmount
      FROM bills
      WHERE ${billMonthExpr}=?${billBranchWhere}`,
@@ -4090,11 +4200,6 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
   const billMap = Object.fromEntries(billMonthRows.map((r) => [r.m, { paid: Number(r.paid || 0), unpaid: Number(r.unpaid || 0) }]));
   const billsByMonth = months.map((m) => ({ month: m, paid: billMap[m]?.paid || 0, unpaid: billMap[m]?.unpaid || 0 }));
 
-  const sJoinFilter = isCurrentOrFutureMonth
-    ? "s.status='active'"
-    : "COALESCE(s.joined_at, DATE(s.created_at)) <= ? AND (s.status='active' OR (s.left_at IS NOT NULL AND s.left_at > ?))";
-  const sJoinArgs = isCurrentOrFutureMonth ? [] : [monthEnd, monthEnd];
-
   const [studentsByBranch] = await pool.query(
     `SELECT b.id, b.name, b.city, COUNT(s.id) count FROM branches b LEFT JOIN students s ON s.branch_id=b.id AND ${sJoinFilter} ${branchId ? "WHERE b.id=?" : ""} GROUP BY b.id, b.name, b.city ORDER BY count DESC, b.id ASC`,
     [...sJoinArgs, ...bArgs]
@@ -4105,21 +4210,19 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
   );
   const [branchOptions] = HQ.includes(req.user.role) ? await pool.query("SELECT id, name FROM branches ORDER BY name ASC") : [[]];
 
-  // #13 Breakdown Paid & Unpaid per Branch (konsisten DISTINCT student_id)
-  const blMonthExpr = "COALESCE(NULLIF(TRIM(bl.month),''), DATE_FORMAT(COALESCE(bl.paid_at, bl.due_date, bl.created_at), '%Y-%m'))";
+  // #13 Breakdown Paid & Unpaid per Branch (Balance: Paid + Unpaid = Total Siswa Aktif cabang)
   const [branchPaidUnpaidRows] = await pool.query(
     `SELECT b.id AS branch_id, b.name AS branch_name,
-            (SELECT COUNT(*) FROM students s WHERE s.branch_id=b.id AND ${sJoinFilter}) AS total_students,
-            COUNT(DISTINCT CASE WHEN bl.status='paid' THEN bl.student_id END) AS paid_count,
-            COUNT(DISTINCT CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR LOWER(COALESCE(bl.payment_method,'')) LIKE '%cash%') THEN bl.student_id END) AS cash_count,
+            COUNT(DISTINCT s.id) AS total_students,
+            COUNT(DISTINCT CASE WHEN bl.status='paid' THEN s.id END) AS paid_count,
+            COUNT(DISTINCT CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR LOWER(COALESCE(bl.payment_method,'')) LIKE '%cash%') THEN s.id END) AS cash_count,
             COALESCE(SUM(CASE WHEN bl.status='paid' AND (bl.is_cash=1 OR LOWER(COALESCE(bl.payment_method,'')) LIKE '%cash%') THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS cash_amount,
-            COUNT(DISTINCT CASE WHEN bl.status='paid' AND COALESCE(bl.is_cash,0)=0 AND LOWER(COALESCE(bl.payment_method,'')) NOT LIKE '%cash%' THEN bl.student_id END) AS transfer_count,
             COALESCE(SUM(CASE WHEN bl.status='paid' AND COALESCE(bl.is_cash,0)=0 AND LOWER(COALESCE(bl.payment_method,'')) NOT LIKE '%cash%' THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS transfer_amount,
-            COUNT(DISTINCT CASE WHEN bl.status<>'paid' AND bl.id IS NOT NULL THEN bl.student_id END) AS unpaid_count,
+            COUNT(DISTINCT CASE WHEN bl.status<>'paid' AND bl.id IS NOT NULL THEN s.id END) AS unpaid_bill_count,
             COALESCE(SUM(CASE WHEN bl.status<>'paid' AND bl.id IS NOT NULL THEN GREATEST(0, bl.amount - COALESCE(bl.discount,0)) ELSE 0 END), 0) AS unpaid_amount
      FROM branches b
-     LEFT JOIN bills bl ON (bl.branch_id=b.id OR bl.student_id IN (SELECT id FROM students WHERE branch_id=b.id))
-       AND ${blMonthExpr}=?
+     LEFT JOIN students s ON s.branch_id=b.id AND ${sJoinFilter}
+     LEFT JOIN bills bl ON bl.student_id=s.id AND ${blMonthExpr}=?
      WHERE b.status='active' ${branchId ? "AND b.id=?" : ""}
      GROUP BY b.id, b.name
      ORDER BY b.id ASC`,
@@ -4277,30 +4380,34 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
     branchOptions,
     // Ekstensi #13, #14, #15, #16
     paidStudents: {
-      total: Number(monthBillRow.paidStudentCount || 0) || (Number(monthBillRow.cashCount || 0) + Number(monthBillRow.transferCount || 0)),
-      totalCount: Number(monthBillRow.paidStudentCount || 0) || (Number(monthBillRow.cashCount || 0) + Number(monthBillRow.transferCount || 0)),
+      total: activePaidCount,
+      totalCount: activePaidCount,
       totalAmount: Number(monthBillRow.cashAmount || 0) + Number(monthBillRow.transferAmount || 0),
-      cashCount: Number(monthBillRow.cashCount || 0),
+      cashCount: activeCashPaidCount,
       cashAmount: Number(monthBillRow.cashAmount || 0),
-      transferCount: Number(monthBillRow.transferCount || 0),
+      transferCount: activeTransferPaidCount,
       transferAmount: Number(monthBillRow.transferAmount || 0),
     },
     unpaidStudents: {
-      count: Number(monthBillRow.unpaidStudentCount || 0),
+      count: activeUnpaidTotalCount,
+      billCount: activeUnpaidBillCount,
+      noBillCount: activeNoBillCount,
       amount: Number(monthBillRow.unpaidMonthAmount || 0),
     },
     branchPaidUnpaid: branchPaidUnpaidRows.map((r) => {
+      const totStu = Number(r.total_students || 0);
+      const pCount = Number(r.paid_count || 0);
       const cCount = Number(r.cash_count || 0);
       const cAmt = Number(r.cash_amount || 0);
-      const tCount = Number(r.transfer_count || 0);
+      const tCount = Math.max(0, pCount - cCount);
       const tAmt = Number(r.transfer_amount || 0);
-      const pCount = Number(r.paid_count || (cCount + tCount) || 0);
-      const uCount = Number(r.unpaid_count || 0);
+      const uCount = Math.max(0, totStu - pCount);
+      const uBillCount = Number(r.unpaid_bill_count || 0);
       const uAmt = Number(r.unpaid_amount || 0);
       return {
         branch_id: r.branch_id,
         branch_name: r.branch_name,
-        total_students: Number(r.total_students || 0),
+        total_students: totStu,
         paid_count: pCount,
         paid_students: pCount,
         total_paid: pCount,
@@ -4314,6 +4421,8 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
         paid_transfer_amount: tAmt,
         unpaid_count: uCount,
         unpaid_students: uCount,
+        unpaid_bill_count: uBillCount,
+        no_bill_count: Math.max(0, uCount - uBillCount),
         unpaid_amount: uAmt,
       };
     }),
@@ -5413,6 +5522,8 @@ async function ensureSchema() {
 
 (async () => {
   await ensureSchema();
+  await ensureScheduledMonthlyBillingIfDue(true);
+  setInterval(() => { ensureScheduledMonthlyBillingIfDue(false); }, 60 * 60 * 1000);
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users");
   if (!n) { // seed akun owner pertama
     await pool.query("INSERT INTO users(name,email,password,role) VALUES(?,?,?, 'owner')", ["Owner ADLS", process.env.OWNER_EMAIL, await bcrypt.hash(process.env.OWNER_PASSWORD, 10)]);
