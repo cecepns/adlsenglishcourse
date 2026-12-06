@@ -83,7 +83,7 @@ const RESOURCES = {
   tutor_attendance: { fields: ["tutor_id", "class_id", "branch_id", "date", "check_in", "late_minutes", "status", "notes"], search: ["u.name", "c.name", "b.name", "t.status", "t.notes"], select: "t.*, u.name AS tutor_name, COALESCE(c.class_type, c.name) AS class_name, b.name AS branch_name", join: "LEFT JOIN users u ON u.id=t.tutor_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, tutorScoped: true, r: [...STAFF, "tutor"], c: [...STAFF, "tutor"], u: STAFF },
   expenses: { fields: ["title", "category", "amount", "expense_date", "branch_id", "notes"], search: ["t.title", "t.category", "b.name", "t.notes"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, r: STAFF, c: STAFF, u: STAFF },
   learning_reports: { fields: ["student_id", "class_id", "tutor_id", "branch_id", "report_month", "report_date", "material", "homework", "formative_score", "summative_score", "speaking_score", "notes"], search: ["s.name", "c.name", "u.name", "t.material", "t.homework", "t.report_month"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS class_level, c.schedule, c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, u.name AS tutor_name, b.name AS branch_name, COALESCE((SELECT cap.photo_url FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.photo_url FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_photo_url, COALESCE((SELECT cap.session_time FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.session_time FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_session_time, COALESCE((SELECT cap.attendance_summary FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.attendance_summary FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_attendance_summary, COALESCE((SELECT cap.notes FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.notes FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_notes", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN users u ON u.id=t.tutor_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, tutorAutoId: true, tutorReportScoped: true, studentLinkScoped: true, r: ALL, c: [...STAFF, "tutor"], u: [...STAFF, "tutor"] },
-  audio_materials: { fields: ["title", "level", "module_name", "audio_url", "description", "branch_id"], search: ["t.title", "t.level", "t.module_name", "t.description"], select: "t.*, b.name AS branch_name, u.name AS author_name", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN users u ON u.id=t.created_by", setCreatedBy: true, r: ALL, c: [...STAFF, "tutor"], u: [...STAFF, "tutor"] },
+  audio_materials: { fields: ["title", "level", "module_name", "audio_url", "audio_items", "description", "branch_id"], search: ["t.title", "t.level", "t.module_name", "t.description", "t.audio_items"], select: "t.*, b.name AS branch_name, u.name AS author_name", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN users u ON u.id=t.created_by", setCreatedBy: true, r: ALL, c: [...STAFF, "tutor"], u: [...STAFF, "tutor"] },
   lesson_materials: { fields: ["title", "category", "level", "file_url", "file_type", "description", "branch_id"], search: ["t.title", "t.category", "t.level", "t.description", "b.name"], select: "t.*, b.name AS branch_name, u.name AS author_name", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN users u ON u.id=t.created_by", setCreatedBy: true, r: [...STAFF, "tutor"], c: HQ, u: HQ },
   video_projects: { fields: ["student_id", "class_id", "branch_id", "month", "title", "video_url", "description", "score", "feedback", "status"], search: ["t.title", "t.month", "s.name", "c.name", "b.name"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, b.name AS branch_name", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkOrUserScoped: true, tutorVideoScoped: true, setUserIdOnCreate: true, reviewByStaffTutor: true, r: ALL, c: ALL, u: [...STAFF, "tutor"] },
   referrals: { fields: ["referrer_name", "referred_student_name", "referred_phone", "branch_id", "commission_amount", "status", "applied_bill_id", "notes"], search: ["t.referrer_name", "t.referred_student_name", "b.name"], select: "t.*, b.name AS branch_name, bl.title AS applied_bill_title", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN bills bl ON bl.id=t.applied_bill_id", scoped: true, referrerScoped: true, setReferrerUserId: true, approve: STAFF, r: ALL, c: ALL, u: STAFF },
@@ -1251,9 +1251,13 @@ const LEVEL_DEFAULT_ROADMAPS = {
 function resolveRoadmapLevel(rawLevel) {
   const txt = clean(rawLevel);
   if (!txt) return "DEFAULT";
-  const exact = COURSE_LEVELS.find((l) => l.toLowerCase() === txt.toLowerCase());
+  const low = txt.toLowerCase();
+  const exact = COURSE_LEVELS.find((l) => l.toLowerCase() === low);
   if (exact) return exact;
-  const fuzzy = COURSE_LEVELS.find((l) => l.toLowerCase().includes(txt.toLowerCase()) || txt.toLowerCase().includes(l.split(" (")[0].toLowerCase()));
+  const baseExact = COURSE_LEVELS.find((l) => l.split(" (")[0].trim().toLowerCase() === low);
+  if (baseExact) return baseExact;
+  const sorted = [...COURSE_LEVELS].sort((a, b) => b.length - a.length);
+  const fuzzy = sorted.find((l) => low.includes(l.split(" (")[0].trim().toLowerCase()) || l.toLowerCase().includes(low));
   return fuzzy || txt;
 }
 
@@ -4902,6 +4906,9 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
         } else if (name === "bills" && f === "branch_id") {
           where.push("(t.branch_id = ? OR s.branch_id = ?)");
           args.push(q.branch_id, q.branch_id);
+        } else if (name === "audio_materials" && f === "level") {
+          where.push("(t.level = ? OR CONCAT(',', REPLACE(COALESCE(t.level,''), ', ', ','), ',') LIKE CONCAT('%,', ?, ',%'))");
+          args.push(q[f], q[f]);
         } else {
           where.push(`t.${f}=?`);
           args.push(q[f]);
@@ -4983,22 +4990,36 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     }
 
     // Strict Scoping Siswa & Ortu (Hanya memunculkan audio, absensi & data milik kelas/akunnya sendiri)
+    let audioStudentLevels = [];
     if (name === "audio_materials" && ["siswa", "ortu"].includes(req.user.role)) {
+      const [[uPhoneRow]] = await pool.query("SELECT phone FROM users WHERE id=?", [req.user.id]);
+      const userPhone = uPhoneRow?.phone || "---";
       const stuQuery = req.user.role === "siswa"
-        ? `SELECT DISTINCT COALESCE(NULLIF(TRIM(c.level),''), NULLIF(TRIM(s.level),'')) AS lv, s.branch_id
+        ? `SELECT DISTINCT COALESCE(NULLIF(TRIM(c.level),''), NULLIF(TRIM(s.level),'')) AS lv, NULLIF(TRIM(s.level),'') AS s_lv, s.branch_id
            FROM students s
            LEFT JOIN classes c ON c.id=s.class_id
-           WHERE s.user_id=? OR (s.student_wa IS NOT NULL AND s.student_wa=? AND s.student_wa<>'')`
-        : `SELECT DISTINCT COALESCE(NULLIF(TRIM(c.level),''), NULLIF(TRIM(s.level),'')) AS lv, s.branch_id
+           WHERE s.user_id=? OR s.parent_user_id=? OR (s.student_wa IS NOT NULL AND s.student_wa=? AND s.student_wa<>'')`
+        : `SELECT DISTINCT COALESCE(NULLIF(TRIM(c.level),''), NULLIF(TRIM(s.level),'')) AS lv, NULLIF(TRIM(s.level),'') AS s_lv, s.branch_id
            FROM students s
            LEFT JOIN classes c ON c.id=s.class_id
-           WHERE s.parent_user_id=? OR (s.parent_phone IS NOT NULL AND s.parent_phone=? AND s.parent_phone<>'')`;
-      const [stuRows] = await pool.query(stuQuery, [req.user.id, req.user.phone || "---"]);
-      const levels = [...new Set(stuRows.map((r) => r.lv).filter(Boolean))];
+           WHERE s.parent_user_id=? OR s.user_id=? OR (s.parent_phone IS NOT NULL AND s.parent_phone=? AND s.parent_phone<>'') OR (s.parent_wa IS NOT NULL AND s.parent_wa=? AND s.parent_wa<>'')`;
+      const stuArgs = req.user.role === "siswa"
+        ? [req.user.id, req.user.id, userPhone]
+        : [req.user.id, req.user.id, userPhone, userPhone];
+      const [stuRows] = await pool.query(stuQuery, stuArgs);
+
+      const rawLevels = [...new Set(stuRows.flatMap((r) => [r.lv, r.s_lv]).filter(Boolean))];
+      const resolvedPairs = rawLevels.map((raw) => {
+        const resolved = resolveRoadmapLevel(raw);
+        return resolved && resolved !== "DEFAULT" ? resolved : raw;
+      });
+      audioStudentLevels = [...new Set(resolvedPairs.filter(Boolean))];
+      const matchLevels = [...new Set([...rawLevels, ...audioStudentLevels].filter(Boolean))];
       const branchIds = [...new Set(stuRows.map((r) => r.branch_id).filter(Boolean))];
-      if (levels.length) {
-        where.push(`t.level IN (${levels.map(() => "?").join(",")})`);
-        args.push(...levels);
+
+      if (matchLevels.length) {
+        where.push(`(${matchLevels.map(() => "(t.level = ? OR CONCAT(',', REPLACE(COALESCE(t.level,''), ', ', ','), ',') LIKE CONCAT('%,', ?, ',%'))").join(" OR ")})`);
+        matchLevels.forEach((lv) => args.push(lv, lv));
       } else {
         where.push("1=0");
       }
@@ -5100,6 +5121,20 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
 
     // #4 Sembunyikan nama tutor dari Portal Ortu (link class meeting tetap ditampilkan)
     let rows = rawRows;
+    if (name === "audio_materials") {
+      rows = rawRows.map((r) => {
+        let items = [];
+        try {
+          const parsed = typeof r.audio_items === "string" ? JSON.parse(r.audio_items) : r.audio_items;
+          if (Array.isArray(parsed)) items = parsed.filter((x) => x && x.audio_url);
+        } catch {}
+        if (!items.length && r.audio_url) {
+          items = [{ id: `legacy-${r.id}`, title: r.title || "Audio 1", chapter: "", meeting: "", audio_url: r.audio_url }];
+        }
+        const levelList = String(r.level || "").split(",").map((s) => s.trim()).filter(Boolean);
+        return { ...r, audio_items: items, levels: levelList };
+      });
+    }
     if (req.user.role === "ortu") {
       if (name === "classes") {
         rows = rawRows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
@@ -5108,7 +5143,14 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
       }
     }
 
-    res.json({ success: true, data: rows, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    res.json({
+      success: true,
+      data: rows,
+      ...(name === "audio_materials" && ["siswa", "ortu"].includes(req.user.role)
+        ? { meta: { student_levels: audioStudentLevels } }
+        : {}),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
   }));
 
   app.post(base, auth, can(cfg.c), wrap(async (req, res) => {
@@ -5187,6 +5229,40 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
       }
     }
 
+    if (name === "audio_materials") {
+      if (Array.isArray(req.body.levels)) {
+        const uniq = [...new Set(req.body.levels.map((x) => clean(String(x || ""))).filter(Boolean))];
+        d.level = uniq.length ? uniq.join(", ") : null;
+      } else if (Array.isArray(d.level)) {
+        const uniq = [...new Set(d.level.map((x) => clean(String(x || ""))).filter(Boolean))];
+        d.level = uniq.length ? uniq.join(", ") : null;
+      } else if (typeof d.level === "string") {
+        const uniq = [...new Set(d.level.split(",").map((x) => clean(x)).filter(Boolean))];
+        d.level = uniq.length ? uniq.join(", ") : null;
+      }
+      let items = [];
+      const rawItems = req.body.audio_items;
+      if (Array.isArray(rawItems)) items = rawItems;
+      else if (typeof rawItems === "string" && rawItems.trim()) {
+        try { const p = JSON.parse(rawItems); if (Array.isArray(p)) items = p; } catch {}
+      }
+      items = items
+        .map((it, idx) => ({
+          id: clean(String(it?.id || "")) || `track-${Date.now()}-${idx + 1}`,
+          title: clean(String(it?.title || "")) || "",
+          chapter: clean(String(it?.chapter || "")) || "",
+          meeting: clean(String(it?.meeting || "")) || "",
+          audio_url: clean(String(it?.audio_url || "")) || "",
+        }))
+        .filter((it) => it.audio_url);
+      if (!items.length && d.audio_url) {
+        items = [{ id: `track-${Date.now()}-1`, title: d.title || "Audio 1", chapter: "", meeting: "", audio_url: d.audio_url }];
+      }
+      if (!items.length) return fail(res, 400, "Minimal 1 file atau link audio wajib diisi");
+      d.audio_items = JSON.stringify(items);
+      d.audio_url = items[0].audio_url;
+    }
+
     const keys = Object.keys(d);
     if (!keys.length) return fail(res, 400, "Data kosong");
     const [r] = await pool.query(`INSERT INTO ${name}(${keys.join(",")}) VALUES(${keys.map(() => "?").join(",")})`, keys.map((k) => d[k]));
@@ -5254,6 +5330,39 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
       delete d.branch_id;
     }
 
+    if (name === "audio_materials") {
+      if (Array.isArray(req.body.levels)) {
+        const uniq = [...new Set(req.body.levels.map((x) => clean(String(x || ""))).filter(Boolean))];
+        d.level = uniq.length ? uniq.join(", ") : null;
+      } else if (Array.isArray(d.level)) {
+        const uniq = [...new Set(d.level.map((x) => clean(String(x || ""))).filter(Boolean))];
+        d.level = uniq.length ? uniq.join(", ") : null;
+      } else if (typeof d.level === "string") {
+        const uniq = [...new Set(d.level.split(",").map((x) => clean(x)).filter(Boolean))];
+        d.level = uniq.length ? uniq.join(", ") : null;
+      }
+      if (req.body.audio_items !== undefined) {
+        let items = [];
+        const rawItems = req.body.audio_items;
+        if (Array.isArray(rawItems)) items = rawItems;
+        else if (typeof rawItems === "string" && rawItems.trim()) {
+          try { const p = JSON.parse(rawItems); if (Array.isArray(p)) items = p; } catch {}
+        }
+        items = items
+          .map((it, idx) => ({
+            id: clean(String(it?.id || "")) || `track-${Date.now()}-${idx + 1}`,
+            title: clean(String(it?.title || "")) || "",
+            chapter: clean(String(it?.chapter || "")) || "",
+            meeting: clean(String(it?.meeting || "")) || "",
+            audio_url: clean(String(it?.audio_url || "")) || "",
+          }))
+          .filter((it) => it.audio_url);
+        if (!items.length) return fail(res, 400, "Minimal 1 file atau link audio wajib diisi");
+        d.audio_items = JSON.stringify(items);
+        d.audio_url = items[0].audio_url;
+      }
+    }
+
     const keys = Object.keys(d);
     if (!keys.length) return fail(res, 400, "Data kosong");
     const scope = isScoped(cfg, req.user) && name !== "complaints" ? " AND branch_id=" + pool.escape(req.user.branch_id) : "";
@@ -5302,7 +5411,7 @@ async function ensureSchema() {
   await pool.query("CREATE TABLE IF NOT EXISTS expenses(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,category VARCHAR(80) NOT NULL,amount DECIMAL(12,2) NOT NULL DEFAULT 0,expense_date DATE NOT NULL,branch_id INT NULL,notes VARCHAR(255) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS learning_reports(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,class_id INT NULL,tutor_id INT NULL,branch_id INT NULL,report_month VARCHAR(7) NOT NULL,report_date DATE NOT NULL,material VARCHAR(255) NULL,homework VARCHAR(255) NULL,formative_score INT NULL,summative_score INT NULL,speaking_score INT NULL,notes TEXT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS reward_claims(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,reward_type VARCHAR(40) DEFAULT 'free_spp_20x100',notes VARCHAR(255) NULL,claimed_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
-  await pool.query("CREATE TABLE IF NOT EXISTS audio_materials(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,level VARCHAR(60) NULL,module_name VARCHAR(120) NULL,audio_url VARCHAR(255) NOT NULL,description TEXT NULL,branch_id INT NULL,created_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+  await pool.query("CREATE TABLE IF NOT EXISTS audio_materials(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,level TEXT NULL,module_name VARCHAR(120) NULL,audio_url VARCHAR(255) NOT NULL,audio_items LONGTEXT NULL,description TEXT NULL,branch_id INT NULL,created_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS lesson_materials(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,category VARCHAR(60) NOT NULL DEFAULT 'Lesson Plan',level VARCHAR(60) NULL,file_url VARCHAR(255) NOT NULL,file_type VARCHAR(20) NOT NULL DEFAULT 'pdf',description TEXT NULL,branch_id INT NULL,created_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS class_reschedules(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,user_id INT NOT NULL,class_id INT NOT NULL,tutor_id INT NOT NULL,month VARCHAR(7) NOT NULL,original_date DATE NULL,original_time VARCHAR(20) NULL,new_date DATE NOT NULL,new_time VARCHAR(20) NOT NULL,reason TEXT NULL,status VARCHAR(20) DEFAULT 'confirmed',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS video_projects(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,class_id INT NULL,branch_id INT NULL,user_id INT NULL,month VARCHAR(7) NOT NULL,title VARCHAR(150) NOT NULL,video_url VARCHAR(255) NOT NULL,description TEXT NULL,score INT NULL,feedback VARCHAR(255) NULL,status VARCHAR(20) DEFAULT 'submitted',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
@@ -5468,7 +5577,8 @@ async function ensureSchema() {
   await pool.query("ALTER TABLE learning_reports MODIFY COLUMN material VARCHAR(255) NULL").catch(() => {});
   await pool.query("ALTER TABLE classes MODIFY COLUMN level VARCHAR(60) NULL").catch(() => {});
   await pool.query("ALTER TABLE students MODIFY COLUMN level VARCHAR(60) NULL").catch(() => {});
-  await pool.query("ALTER TABLE audio_materials MODIFY COLUMN level VARCHAR(60) NULL").catch(() => {});
+  await pool.query("ALTER TABLE audio_materials MODIFY COLUMN level TEXT NULL").catch(() => {});
+  await ensureCol("audio_materials", "audio_items", "LONGTEXT NULL").catch(() => {});
 
   // Seed default categories + sinkronisasi kategori dari produk yang sudah ada
   await pool.query("INSERT IGNORE INTO product_categories(name) VALUES('Buku'),('Merchandise'),('Perlengkapan Belajar')");
