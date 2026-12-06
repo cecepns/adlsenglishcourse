@@ -479,26 +479,33 @@ export default function PortalDashboard() {
           <div className="text-xs text-slate-500">{att.hadir} hadir dari {att.total} sesi</div>
         </Link>
         {isParent && (() => {
-          const hasUnpaid = Boolean(bills.hasUnpaidSpp || bills.unpaidCount > 0);
+          const hasUnpaid = Boolean(bills.unpaidCount > 0 || bills.hasUnpaidSpp);
+          const hasVerification = !hasUnpaid && Number(bills.verifikasiCount || 0) > 0;
           const displayNominal = hasUnpaid
-            ? (bills.unpaidAmount > 0 ? bills.unpaidAmount : (bills.latestPricelist || 0))
-            : (bills.latestPricelist || bills.unpaidAmount || 0);
+            ? Number(bills.unpaidAmount || 0)
+            : (bills.latestPricelist || 0);
           return (
             <Link
               to="/bills"
               className={`card p-4 transition ${
                 hasUnpaid
                   ? "animate-pulse border-2 border-red-500 bg-red-50/90 shadow-md shadow-red-200 hover:border-red-600"
+                  : hasVerification
+                  ? "border border-amber-300 bg-amber-50/60 hover:border-amber-400"
                   : "hover:border-brand/40 hover:shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <div className={`flex items-center gap-2 text-xs font-bold uppercase ${hasUnpaid ? "text-red-700" : "text-slate-500"}`}>
-                  <Receipt size={16} className={hasUnpaid ? "text-red-600" : "text-rose-600"} /> Tagihan SPP
+                <div className={`flex items-center gap-2 text-xs font-bold uppercase ${hasUnpaid ? "text-red-700" : hasVerification ? "text-amber-700" : "text-slate-500"}`}>
+                  <Receipt size={16} className={hasUnpaid ? "text-red-600" : hasVerification ? "text-amber-600" : "text-rose-600"} /> Tagihan SPP
                 </div>
                 {hasUnpaid ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase text-white">
                     Belum Bayar
+                  </span>
+                ) : hasVerification ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                    Verifikasi
                   </span>
                 ) : (
                   <span className="text-[11px] font-bold text-emerald-700">Lunas ✓</span>
@@ -507,10 +514,16 @@ export default function PortalDashboard() {
               <div className={`mt-2 text-2xl font-extrabold ${hasUnpaid ? "text-red-700" : "text-slate-900"}`}>
                 {rp(displayNominal)}
               </div>
-              <div className={`text-xs font-medium ${hasUnpaid ? "text-red-600" : "text-slate-500"}`}>
-                {bills.latestPricelist > 0
-                  ? `Pricelist SPP: ${rp(bills.latestPricelist)} · ${bills.unpaidCount} belum lunas`
-                  : `${bills.unpaidCount} belum lunas · ${bills.verifikasiCount} verifikasi`}
+              <div className={`text-xs font-medium ${hasUnpaid ? "text-red-600" : hasVerification ? "text-amber-700" : "text-slate-500"}`}>
+                {hasUnpaid
+                  ? `${bills.unpaidCount} tagihan belum lunas`
+                  : hasVerification
+                  ? `${bills.verifikasiCount} bukti bayar menunggu verifikasi`
+                  : bills.paidCount > 0
+                  ? `Pricelist SPP: ${rp(bills.latestPricelist)} · ${bills.paidCount} tagihan lunas`
+                  : bills.latestPricelist > 0
+                  ? `Pricelist SPP: ${rp(bills.latestPricelist)} · Tidak ada tunggakan`
+                  : "Tidak ada tunggakan aktif"}
               </div>
             </Link>
           );
@@ -554,10 +567,12 @@ export default function PortalDashboard() {
               <div className={`text-sm font-bold ${bills.hasUnpaidSpp || bills.unpaidCount > 0 ? "text-red-800" : "text-slate-900"}`}>
                 Bayar SPP (PT ADLS)
               </div>
-              <div className={`text-xs ${bills.hasUnpaidSpp || bills.unpaidCount > 0 ? "font-bold text-red-600" : "text-slate-500"}`}>
+              <div className={`text-xs ${bills.hasUnpaidSpp || bills.unpaidCount > 0 ? "font-bold text-red-600" : bills.verifikasiCount > 0 ? "font-semibold text-amber-700" : "text-slate-500"}`}>
                 {bills.hasUnpaidSpp || bills.unpaidCount > 0
-                  ? `Belum lunas: ${rp(bills.unpaidAmount || bills.latestPricelist)}`
-                  : "Lihat rekening & upload bukti"}
+                  ? `Belum lunas: ${rp(bills.unpaidAmount)}`
+                  : bills.verifikasiCount > 0
+                  ? "Menunggu verifikasi admin"
+                  : "Status lunas · Lihat riwayat"}
               </div>
             </div>
           </Link>

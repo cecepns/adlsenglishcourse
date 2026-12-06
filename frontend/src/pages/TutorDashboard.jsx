@@ -41,6 +41,20 @@ const ATT_OPTIONS = [
   { value: "alpha", label: "Alpha", cls: "bg-red-100 text-red-700 border-red-200" },
 ];
 
+const formatClassSchedule = (c) => {
+  if (!c) return "-";
+  const days = [c.day_1, c.day_2, c.day_3].map((d) => String(d || "").trim()).filter(Boolean);
+  const tStart = String(c.time_start || "").trim();
+  const tEnd = String(c.time_end || "").trim();
+  const timeStr = tStart && tEnd ? `${tStart} - ${tEnd}` : tStart;
+  if (days.length && timeStr) return `${days.join(" & ")} (${timeStr})`;
+  if (days.length) {
+    const timeMatch = String(c.schedule || "").match(/\(?\d{1,2}[:.]\d{2}(?:\s*[-–]\s*\d{1,2}[:.]\d{2})?\)?/);
+    return timeMatch ? `${days.join(" & ")} (${timeMatch[0].replace(/[()]/g, "")})` : days.join(" & ");
+  }
+  return c.schedule || "-";
+};
+
 export default function TutorDashboard() {
   const { user } = useAuth();
   const [overview, setOverview] = useState(null);
@@ -438,7 +452,9 @@ export default function TutorDashboard() {
     const targetDay = dayFilter === "Hari Ini" ? todayDayName : dayFilter;
     const targetLower = targetDay.toLowerCase();
     const days = [c.day_1, c.day_2, c.day_3].filter(Boolean).map((d) => String(d).trim().toLowerCase());
-    if (days.some((d) => d === targetLower || d.includes(targetLower))) return true;
+    if (days.length > 0) {
+      return days.some((d) => d === targetLower || d.includes(targetLower));
+    }
     if (c.schedule && c.schedule.toLowerCase().includes(targetLower)) return true;
     return false;
   });
@@ -550,7 +566,7 @@ export default function TutorDashboard() {
                   </div>
                   <div className="mt-1 text-[11px] text-slate-500 space-y-0.5">
                     <div>Cabang: <b>{req.branch_name || "Pusat"}</b></div>
-                    <div>Tanggal: <b>{req.substitute_date}</b> · Jam: <b>{req.schedule || "-"}</b></div>
+                    <div>Tanggal: <b>{req.substitute_date}</b> · Jam: <b>{formatClassSchedule(req)}</b></div>
                   </div>
                   <div className="mt-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-700">
                     <div>Tutor Asli: <b className="text-slate-900">{req.original_tutor_name}</b></div>
@@ -650,7 +666,7 @@ export default function TutorDashboard() {
                       {c.class_type || c.name} · <span className="text-brand">{c.level || "Umum"}</span>
                     </h3>
                     <div className="mt-1.5 space-y-0.5 text-xs text-slate-600">
-                      <div><b>Jadwal:</b> {c.schedule || "-"}</div>
+                      <div><b>Jadwal:</b> {formatClassSchedule(c)}</div>
                       <div className="flex items-center gap-1">
                         <Users size={13} className="text-brand" /> <b>{c.student_count}</b> siswa aktif terdaftar
                       </div>
@@ -794,7 +810,7 @@ export default function TutorDashboard() {
                   <input
                     className="input !py-2 text-xs"
                     placeholder="mis. 16.00 - 17.30 WIB"
-                    value={photoForm.session_time || classDetail?.class?.schedule || ""}
+                    value={photoForm.session_time || formatClassSchedule(classDetail?.class)}
                     onChange={(e) => setPhotoForm({ ...photoForm, session_time: e.target.value })}
                   />
                 </div>
@@ -899,7 +915,7 @@ export default function TutorDashboard() {
                     </h3>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Cabang: <b>{classDetail?.class?.branch_name || "-"}</b> · Jadwal: {classDetail?.class?.schedule || "-"} · Daftar siswa & kolom nilai dari Admin Cabang tampil otomatis.
+                    Cabang: <b>{classDetail?.class?.branch_name || "-"}</b> · Jadwal: {formatClassSchedule(classDetail?.class)} · Daftar siswa & kolom nilai dari Admin Cabang tampil otomatis.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1176,7 +1192,7 @@ export default function TutorDashboard() {
                 {backupModalClass.class_type || backupModalClass.name} · <span className="text-brand">{backupModalClass.level}</span>
               </div>
               <div className="text-slate-500">
-                Cabang: <b>{backupModalClass.branch_name || "Pusat"}</b> · Jadwal: <b>{backupModalClass.schedule || "-"}</b>
+                Cabang: <b>{backupModalClass.branch_name || "Pusat"}</b> · Jadwal: <b>{formatClassSchedule(backupModalClass)}</b>
               </div>
             </div>
 

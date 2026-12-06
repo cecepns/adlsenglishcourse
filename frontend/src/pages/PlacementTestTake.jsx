@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -7,52 +7,66 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Film,
-  GraduationCap,
-  HelpCircle,
   Home,
   Loader2,
-  Play,
+  RotateCcw,
   Send,
   Sparkles,
-  Upload,
-  User,
   Video,
-  XCircle,
 } from "lucide-react";
 import { api, resolveAssetUrl } from "@/utils/api";
 import { API_ENDPOINTS } from "@/utils/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import ImageUploadField from "@/components/ImageUploadField";
 
+const DRAFT_STORAGE_KEY = "adls_placement_test_draft_v1";
+
+const readDraft = () => {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
 export default function PlacementTestTake() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const initialDraftRef = useRef(readDraft());
+  const draft = initialDraftRef.current;
 
-  const [step, setStep] = useState("form"); // "form" | "test" | "result"
+  const [step, setStep] = useState(() => (draft?.step === "test" ? "test" : "form")); // "form" | "test" | "result"
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Candidate Data Form
-  const [candidate, setCandidate] = useState({
-    candidate_name: user?.name || "",
-    candidate_phone: user?.phone || "",
-    candidate_email: user?.email || "",
-    branch_id: user?.branch_id || "",
-    school_origin: "",
-    school_grade: "",
-    age_or_level: "",
-    student_id: user?.role === "siswa" ? user?.student_id : null,
-  });
+  // Candidate Data Form (auto-restore dari localStorage jika reload)
+  const [candidate, setCandidate] = useState(() => ({
+    candidate_name: draft?.candidate?.candidate_name || user?.name || "",
+    candidate_phone: draft?.candidate?.candidate_phone || user?.phone || "",
+    candidate_email: draft?.candidate?.candidate_email || user?.email || "",
+    branch_id: draft?.candidate?.branch_id || user?.branch_id || "",
+    school_origin: draft?.candidate?.school_origin || "",
+    school_grade: draft?.candidate?.school_grade || "",
+    age_or_level: draft?.candidate?.age_or_level || "",
+    student_id: draft?.candidate?.student_id ?? (user?.role === "siswa" ? user?.student_id : null),
+  }));
 
   // Questions and Answers
   const [questions, setQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState({}); // { [question_id]: selected_option }
+  const [currentIndex, setCurrentIndex] = useState(() => Math.max(0, Number(draft?.currentIndex) || 0));
+  const [answers, setAnswers] = useState(() =>
+    draft?.answers && typeof draft.answers === "object" ? draft.answers : {}
+  ); // { [question_id]: selected_option }
+  // Jawaban video sengaja TIDAK disimpan ke localStorage
   const [speakingVideoUrl, setSpeakingVideoUrl] = useState("");
   const [testResult, setTestResult] = useState(null);
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(() =>
+    Boolean(draft && (draft.step === "test" || Object.keys(draft.answers || {}).length > 0 || draft.candidate?.candidate_name))
+  );
 
   // Load public branches and questions
   useEffect(() => {
@@ -63,13 +77,25 @@ export default function PlacementTestTake() {
           api.get(API_ENDPOINTS.PUBLIC_BRANCHES).catch(() => ({ data: { data: [] } })),
           api.get(API_ENDPOINTS.PLACEMENT_TEST.PUBLIC_QUESTIONS),
         ]);
-        setBranches(bRes.data.data || []);
+        const branchList = bRes.data.data || [];
+        setBranches(branchList);
         const loadedQuestions = qRes.data.data || [];
         setQuestions(loadedQuestions);
 
-        // Pre-fill branch if only 1 branch or candidate already has one
-        if (!candidate.branch_id && bRes.data.data?.length > 0) {
-          setCandidate((prev) => ({ ...prev, branch_id: bRes.data.data[0].id }));
+        if (loadedQuestions.length === 0) {
+          setStep("form");
+          setCurrentIndex(0);
+        } else {
+          setCurrentIndex((prev) => Math.min(Math.max(0, prev), loadedQuestions.length - 1));
+        }
+
+        // Pre-fill branch if only 1 branch or candidate doesn't have one yet
+        setCandidate((prev) =>
+          !prev.branch_id && branchList.length > 0 ? { ...prev, branch_id: branchList[0].id } : prev
+        );
+
+        if (initialDraftRef.current?.step === "test" && loadedQuestions.length > 0) {
+          toast.success("Melanjutkan progres Placement Test terakhir Anda", { id: "pt-draft-restored" });
         }
       } catch (err) {
         toast.error("Gagal memuat data placement test");
@@ -79,6 +105,58 @@ export default function PlacementTestTake() {
     };
     init();
   }, []);
+
+  // Simpan progres sementara ke localStorage (KECUALI jawaban video)
+  useEffect(() => {
+    if (step === "result") return;
+    try {
+      const payload = {
+        step: step === "test" ? "test" : "form",
+        candidate,
+        currentIndex,
+        answers,
+        savedAt: Date.now(),
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore storage quota errors */
+    }
+  }, [step, candidate, currentIndex, answers]);
+
+  // Cegah halaman tertutup tanpa konfirmasi saat sedang mengerjakan test
+  useEffect(() => {
+    if (step !== "test" || submitting) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [step, submitting]);
+
+  const handleResetDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    setStep("form");
+    setCurrentIndex(0);
+    setAnswers({});
+    setSpeakingVideoUrl("");
+    setHasRestoredDraft(false);
+    setCandidate({
+      candidate_name: user?.name || "",
+      candidate_phone: user?.phone || "",
+      candidate_email: user?.email || "",
+      branch_id: branches[0]?.id || user?.branch_id || "",
+      school_origin: "",
+      school_grade: "",
+      age_or_level: "",
+      student_id: user?.role === "siswa" ? user?.student_id : null,
+    });
+    toast.success("Data placement test direset dari awal");
+  };
 
   const handleStartTest = (e) => {
     e.preventDefault();
@@ -140,6 +218,12 @@ export default function PlacementTestTake() {
       };
 
       const res = await api.post(API_ENDPOINTS.PLACEMENT_TEST.SUBMIT, payload);
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+      setHasRestoredDraft(false);
       setTestResult(res.data.data);
       setStep("result");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -176,15 +260,27 @@ export default function PlacementTestTake() {
               <p className="text-[11px] text-slate-500">PT. Adls Solusi Indonesia</p>
             </div>
           </div>
-          {user ? (
-            <Link to="/" className="btn-ghost !px-3 !py-1.5 text-xs">
-              <Home size={14} /> Beranda
-            </Link>
-          ) : (
-            <Link to="/login" className="btn-ghost !px-3 !py-1.5 text-xs">
-              Login Siswa / Ortu
-            </Link>
-          )}
+          <div className="flex items-center gap-2">
+            {hasRestoredDraft && step !== "result" && (
+              <button
+                type="button"
+                onClick={handleResetDraft}
+                className="btn-ghost !px-2.5 !py-1.5 text-xs text-slate-600"
+                title="Mulai ulang & hapus progres tersimpan"
+              >
+                <RotateCcw size={13} /> Mulai Ulang
+              </button>
+            )}
+            {user ? (
+              <Link to="/" className="btn-ghost !px-3 !py-1.5 text-xs">
+                <Home size={14} /> Beranda
+              </Link>
+            ) : (
+              <Link to="/login" className="btn-ghost !px-3 !py-1.5 text-xs">
+                Login Siswa / Ortu
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 
@@ -446,6 +542,7 @@ export default function PlacementTestTake() {
                     <label className="mb-1 block text-xs font-bold text-slate-700">Unggah File Video Speaking Anda *</label>
                     <ImageUploadField
                       allowVideo={true}
+                      uploadEndpoint={API_ENDPOINTS.PLACEMENT_TEST.UPLOAD_VIDEO}
                       value={speakingVideoUrl}
                       onChange={(url) => setSpeakingVideoUrl(url)}
                     />

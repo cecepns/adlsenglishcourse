@@ -83,6 +83,7 @@ export const API_ENDPOINTS = {
     PUBLIC_QUESTIONS: "/placement-test/public-questions",
     QUESTIONS: "/placement-test/questions",
     QUESTION_DETAIL: (id) => `/placement-test/questions/${id}`,
+    UPLOAD_VIDEO: "/placement-test/upload-video",
     SUBMIT: "/placement-test/submit",
     SUBMISSIONS: "/placement-test/submissions",
     SUBMISSION_DETAIL: (id) => `/placement-test/submissions/${id}`,

@@ -16,8 +16,13 @@ api.interceptors.request.use((cfg) => {
 });
 
 api.interceptors.response.use((r) => r, (e) => {
-  if (e.response?.status === 401 && !e.config.url.includes("/auth/login")) {
-    localStorage.clear();
+  const url = String(e.config?.url || "");
+  const isPlacementPublic =
+    typeof window !== "undefined" &&
+    (window.location.pathname.startsWith("/placement-test") || url.includes("/placement-test/"));
+  if (e.response?.status === 401 && !url.includes("/auth/login") && !isPlacementPublic) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     window.location.href = "/login";
   }
   return Promise.reject(e);

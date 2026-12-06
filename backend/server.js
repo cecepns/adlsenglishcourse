@@ -193,13 +193,23 @@ async function validateClassScheduleConflict(tutorId, day1, day2, day3, timeStar
   }
 }
 
+function buildClassScheduleString(day1, day2, day3, timeStart, timeEnd, fallbackSchedule = null) {
+  const days = [day1, day2, day3].map((d) => String(d || "").trim()).filter(Boolean);
+  const tStart = String(timeStart || "").trim();
+  const tEnd = String(timeEnd || "").trim();
+  const timeStr = tStart && tEnd ? `${tStart} - ${tEnd}` : tStart;
+  if (days.length && timeStr) return `${days.join(" & ")} (${timeStr})`;
+  if (days.length) return days.join(" & ");
+  return fallbackSchedule || null;
+}
+
 async function computeServerCheckIn(classId, tutorId, fallbackBranchId) {
   const now = getServerNowParts();
   let branchId = fallbackBranchId || null;
   let lateMinutes = 0;
 
   if (classId) {
-    const [[cls]] = await pool.query("SELECT id, tutor_id, branch_id, schedule FROM classes WHERE id=?", [classId]);
+    const [[cls]] = await pool.query("SELECT id, tutor_id, branch_id, time_start, schedule FROM classes WHERE id=?", [classId]);
     if (!cls) {
       const err = new Error("Kelas tidak ditemukan");
       err.status = 404;
@@ -217,7 +227,7 @@ async function computeServerCheckIn(classId, tutorId, fallbackBranchId) {
       }
     }
     branchId = cls.branch_id || branchId;
-    const startMins = parseScheduleStartMinutes(cls.schedule);
+    const startMins = parseTimeMinute(cls.time_start) ?? parseScheduleStartMinutes(cls.schedule);
     if (startMins !== null) {
       lateMinutes = Math.max(0, now.minutes - startMins);
     }
@@ -699,6 +709,11 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
           COALESCE(c.class_type, c.name, s.class_type) AS class_name,
           COALESCE(NULLIF(c.level,''), s.level) AS level,
           c.schedule,
+          c.day_1,
+          c.day_2,
+          c.day_3,
+          c.time_start,
+          c.time_end,
           COALESCE(c.type, 'offline') AS class_mode,
           c.meeting_url,
           u.name AS tutor_name,
@@ -717,6 +732,7 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
   // #4: Ortu tidak melihat nama tutor, tetapi tetap melihat link class meeting sesuai kelas/cabangnya
   const students = rawStudents.map((s) => ({
     ...(isParent ? { ...s, tutor_name: null } : s),
+    schedule: buildClassScheduleString(s.day_1, s.day_2, s.day_3, s.time_start, s.time_end, s.schedule),
     pricelist: Number(s.pricelist || s.latest_bill_amount || 0),
   }));
 
@@ -755,16 +771,19 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
     );
     const paidThisMonth = Number(paidMonthR.cnt || 0) > 0;
     const unpaidCnt = Number(billR.unpaidCount || 0);
+    const verifikasiCnt = Number(billR.verifikasiCount || 0);
     const unpaidAmt = Number(billR.unpaidAmount || 0);
-    const hasUnpaidSpp = unpaidCnt > 0 || (!paidThisMonth && totalPricelist > 0);
+    // Hanya tampilkan status Belum Bayar apabila memang ada tagihan status unpaid/overdue di database
+    const hasUnpaidSpp = unpaidCnt > 0;
     billSummary = {
       unpaidCount: unpaidCnt,
-      verifikasiCount: Number(billR.verifikasiCount || 0),
-      unpaidAmount: unpaidAmt > 0 ? unpaidAmt : (!paidThisMonth ? totalPricelist : 0),
+      verifikasiCount: verifikasiCnt,
+      unpaidAmount: unpaidAmt,
       paidCount: Number(billR.paidCount || 0),
       latestPricelist: totalPricelist,
       paidThisMonth,
       hasUnpaidSpp,
+      hasVerificationPending: verifikasiCnt > 0 && unpaidCnt === 0,
       serverDay,
       unpaidMonths: unpaidMonthRows.map((r) => r.month),
     };
@@ -2310,6 +2329,7 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
   const [pendingBackupRequests] = await pool.query(
     `SELECT ts.id, ts.class_id, ts.branch_id, ts.substitute_date, ts.reason, ts.created_at, ts.backup_tutor_id,
             c.name AS class_name, COALESCE(c.class_type, c.name) AS class_type, c.level, c.schedule,
+            c.day_1, c.day_2, c.day_3, c.time_start, c.time_end,
             b.name AS branch_name,
             orig.name AS original_tutor_name,
             target.name AS target_backup_name
@@ -2332,7 +2352,14 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
     [req.user.id, req.user.id, now.date, req.user.id, req.user.id, req.user.id, req.user.id]
   );
 
-  const allClasses = [...classes, ...backupClasses];
+  const allClasses = [...classes, ...backupClasses].map((c) => ({
+    ...c,
+    schedule: buildClassScheduleString(c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, c.schedule),
+  }));
+  const normalizedPendingBackups = pendingBackupRequests.map((reqItem) => ({
+    ...reqItem,
+    schedule: buildClassScheduleString(reqItem.day_1, reqItem.day_2, reqItem.day_3, reqItem.time_start, reqItem.time_end, reqItem.schedule),
+  }));
 
   const [assignedBranches] = await pool.query(
     `SELECT DISTINCT b.id AS branch_id, b.name AS branch_name
@@ -2360,7 +2387,7 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
       server_time: now.time,
       branches: Array.from(branchMap.values()),
       classes: allClasses,
-      pending_backup_requests: pendingBackupRequests,
+      pending_backup_requests: normalizedPendingBackups,
     },
   });
 }));
@@ -4869,6 +4896,10 @@ const upload = multer({
   },
 });
 app.post("/api/upload", auth, upload.single("file"), (req, res) => req.file ? res.json({ success: true, data: { url: "/uploads/" + req.file.filename } }) : fail(res, 400, "File tidak valid (gambar/pdf/audio/video, maks 100MB)"));
+app.post("/api/placement-test/upload-video", upload.single("file"), (req, res) => {
+  if (!req.file) return fail(res, 400, "File video tidak valid (format MP4/WebM/MOV/gambar, maks 100MB)");
+  res.json({ success: true, data: { url: "/uploads/" + req.file.filename } });
+});
 
 // Generic CRUD: pagination, search, limit, sorting, filter
 const RESOURCE_DATE_COLS = {
@@ -5121,6 +5152,12 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
 
     // #4 Sembunyikan nama tutor dari Portal Ortu (link class meeting tetap ditampilkan)
     let rows = rawRows;
+    if (name === "classes") {
+      rows = rawRows.map((r) => ({
+        ...r,
+        schedule: buildClassScheduleString(r.day_1, r.day_2, r.day_3, r.time_start, r.time_end, r.schedule),
+      }));
+    }
     if (name === "audio_materials") {
       rows = rawRows.map((r) => {
         let items = [];
@@ -5137,9 +5174,9 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     }
     if (req.user.role === "ortu") {
       if (name === "classes") {
-        rows = rawRows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
+        rows = rows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
       } else if (name === "learning_reports") {
-        rows = rawRows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
+        rows = rows.map((r) => ({ ...r, tutor_id: null, tutor_name: null }));
       }
     }
 
@@ -5159,11 +5196,8 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
     if (name === "classes") {
       if (d.name && !d.class_type) d.class_type = d.name;
       if (d.class_type && !d.name) d.name = d.class_type;
-      const dayStr = [d.day_1, d.day_2, d.day_3].filter(Boolean).join(" & ");
-      const timeStr = d.time_start && d.time_end ? `${d.time_start} - ${d.time_end}` : d.time_start || "";
-      if (dayStr && timeStr && !d.schedule) {
-        d.schedule = `${dayStr} ${timeStr}`;
-      }
+      const computedSchedule = buildClassScheduleString(d.day_1, d.day_2, d.day_3, d.time_start, d.time_end, d.schedule);
+      if (computedSchedule) d.schedule = computedSchedule;
       await validateClassScheduleConflict(d.tutor_id, d.day_1, d.day_2, d.day_3, d.time_start, d.time_end);
       if (d.tutor_id && d.branch_id) {
         await pool.query("INSERT IGNORE INTO tutor_branches(tutor_id, branch_id) VALUES(?,?)", [d.tutor_id, d.branch_id]);
@@ -5290,10 +5324,16 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
       const day3 = d.day_3 !== undefined ? d.day_3 : current?.day_3;
       const timeStart = d.time_start !== undefined ? d.time_start : current?.time_start;
       const timeEnd = d.time_end !== undefined ? d.time_end : current?.time_end;
-      const dayStr = [day1, day2, day3].filter(Boolean).join(" & ");
-      const timeStr = timeStart && timeEnd ? `${timeStart} - ${timeEnd}` : timeStart || "";
-      if (dayStr && timeStr && !d.schedule) {
-        d.schedule = `${dayStr} ${timeStr}`;
+      const hasStructuredChange =
+        (d.day_1 !== undefined && d.day_1 !== current?.day_1) ||
+        (d.day_2 !== undefined && d.day_2 !== current?.day_2) ||
+        (d.day_3 !== undefined && d.day_3 !== current?.day_3) ||
+        (d.time_start !== undefined && d.time_start !== current?.time_start) ||
+        (d.time_end !== undefined && d.time_end !== current?.time_end);
+      const scheduleWasUntouched = d.schedule === undefined || d.schedule === current?.schedule;
+      const computedSchedule = buildClassScheduleString(day1, day2, day3, timeStart, timeEnd, d.schedule || current?.schedule);
+      if (computedSchedule && (hasStructuredChange || scheduleWasUntouched)) {
+        d.schedule = computedSchedule;
       }
       await validateClassScheduleConflict(tutorId, day1, day2, day3, timeStart, timeEnd, req.params.id);
       if (d.tutor_id && d.branch_id) {
@@ -5583,6 +5623,19 @@ async function ensureSchema() {
   // Seed default categories + sinkronisasi kategori dari produk yang sudah ada
   await pool.query("INSERT IGNORE INTO product_categories(name) VALUES('Buku'),('Merchandise'),('Perlengkapan Belajar')");
   await pool.query("INSERT IGNORE INTO product_categories(name) SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND TRIM(category) <> ''");
+
+  // Sinkronkan kolom classes.schedule apabila day_1..day_3 dan time_start sudah terisi tetapi schedule masih teks lama
+  try {
+    const [clsRows] = await pool.query(
+      "SELECT id, day_1, day_2, day_3, time_start, time_end, schedule FROM classes WHERE day_1 IS NOT NULL AND TRIM(day_1) <> '' AND time_start IS NOT NULL AND TRIM(time_start) <> ''"
+    );
+    for (const row of clsRows) {
+      const synced = buildClassScheduleString(row.day_1, row.day_2, row.day_3, row.time_start, row.time_end, row.schedule);
+      if (synced && synced !== row.schedule) {
+        await pool.query("UPDATE classes SET schedule=? WHERE id=?", [synced, row.id]);
+      }
+    }
+  } catch {}
 
   // Employee Attendance (Absensi Karyawan) tables & default shift settings
   await pool.query(`CREATE TABLE IF NOT EXISTS employee_attendance_settings (

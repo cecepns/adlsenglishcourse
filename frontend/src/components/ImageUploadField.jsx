@@ -13,6 +13,7 @@ export default function ImageUploadField({
   allowVideo = false,
   buttonLabel,
   placeholder,
+  uploadEndpoint = API_ENDPOINTS.UPLOAD,
 }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -28,7 +29,7 @@ export default function ImageUploadField({
     fd.append("file", file);
     setUploading(true);
     try {
-      const { data } = await api.post(API_ENDPOINTS.UPLOAD, fd, {
+      const { data } = await api.post(uploadEndpoint, fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       onChange(data.data.url);
