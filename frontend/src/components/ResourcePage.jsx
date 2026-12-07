@@ -1021,12 +1021,12 @@ export default function ResourcePage({ resource: cfg }) {
                   value={rescheduleForm.new_time}
                   onChange={(e) => setRescheduleForm({ ...rescheduleForm, new_time: e.target.value })}
                 >
-                  <option value="09:00">Sesi 1 (09:00 - 10:30)</option>
-                  <option value="10:30">Sesi 2 (10:30 - 12:00)</option>
+                  <option value="09:00">Sesi 1 (09:00 - 10:00)</option>
+                  <option value="10:00">Sesi 2 (10:00 - 11:30)</option>
                   <option value="13:00">Sesi 3 (13:00 - 14:30)</option>
-                  <option value="15:00">Sesi 4 (15:00 - 16:30)</option>
-                  <option value="17:00">Sesi 5 (17:00 - 18:30)</option>
-                  <option value="19:00">Sesi 6 (19:00 - 20:30)</option>
+                  <option value="14:30">Sesi 4 (14:30 - 16:00)</option>
+                  <option value="16:00">Sesi 5 (16:00 - 17:30)</option>
+                  <option value="18:30">Sesi 6 (18:30 - 20:00)</option>
                 </select>
               </div>
             </div>

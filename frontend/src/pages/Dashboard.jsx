@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Select from "react-select";
 import toast from "react-hot-toast";
@@ -1090,9 +1090,16 @@ export default function Dashboard() {
                       const freeInSession = tutorAvail.filter((t) =>
                         t.empty_slots?.some((s) => s.day === selectedTimetableDay && s.session === slot.session)
                       );
+                      const breakLabel =
+                        slot.session === 2
+                          ? "Istirahat · 11:30 - 12:30"
+                          : slot.session === 5
+                          ? "Sholat · 17:30 - 18:30"
+                          : null;
 
                       return (
-                        <tr key={slot.session} className="hover:bg-slate-50/50">
+                        <Fragment key={slot.session}>
+                        <tr className="hover:bg-slate-50/50">
                           {/* Sesi / Jam + Daftar Tutor Jadwal Kosong di Sesi Ini */}
                           <td className="border-r border-slate-200 bg-slate-50/80 px-3 py-2.5 align-top">
                             <div className="font-bold text-slate-800">Sesi {slot.session}</div>
@@ -1244,6 +1251,14 @@ export default function Dashboard() {
                             );
                           })}
                         </tr>
+                        {breakLabel && (
+                          <tr className="bg-slate-100/90">
+                            <td colSpan={1 + branches.length} className="px-3 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                              {breakLabel}
+                            </td>
+                          </tr>
+                        )}
+                        </Fragment>
                       );
                     })}
                   </tbody>

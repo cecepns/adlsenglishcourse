@@ -4506,12 +4506,12 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
   );
 
   const STANDARD_SLOTS = [
-    { session: 1, label: "09:00 - 10:30", start: "09:00", end: "10:30", startMins: 540, endMins: 630 },
-    { session: 2, label: "10:30 - 12:00", start: "10:30", end: "12:00", startMins: 630, endMins: 720 },
+    { session: 1, label: "09:00 - 10:00", start: "09:00", end: "10:00", startMins: 540, endMins: 600 },
+    { session: 2, label: "10:00 - 11:30", start: "10:00", end: "11:30", startMins: 600, endMins: 690 },
     { session: 3, label: "13:00 - 14:30", start: "13:00", end: "14:30", startMins: 780, endMins: 870 },
-    { session: 4, label: "15:00 - 16:30", start: "15:00", end: "16:30", startMins: 900, endMins: 990 },
-    { session: 5, label: "17:00 - 18:30", start: "17:00", end: "18:30", startMins: 1020, endMins: 1110 },
-    { session: 6, label: "19:00 - 20:30", start: "19:00", end: "20:30", startMins: 1140, endMins: 1230 },
+    { session: 4, label: "14:30 - 16:00", start: "14:30", end: "16:00", startMins: 870, endMins: 960 },
+    { session: 5, label: "16:00 - 17:30", start: "16:00", end: "17:30", startMins: 960, endMins: 1050 },
+    { session: 6, label: "18:30 - 20:00", start: "18:30", end: "20:00", startMins: 1110, endMins: 1200 },
   ];
   const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 
