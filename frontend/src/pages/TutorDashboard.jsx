@@ -41,6 +41,62 @@ const ATT_OPTIONS = [
   { value: "alpha", label: "Alpha", cls: "bg-red-100 text-red-700 border-red-200" },
 ];
 
+const IND_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+const getLocalYmd = (dt = new Date()) => {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const getIndonesianDayName = (dateStr) => {
+  if (!dateStr) return "";
+  const [y, m, d] = String(dateStr).slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return "";
+  return IND_DAYS[new Date(y, m - 1, d).getDay()] || "";
+};
+
+const getClassScheduledDays = (c) => {
+  if (!c) return [];
+  const raw = [c.day_1, c.day_2, c.day_3].map((d) => String(d || "").trim()).filter(Boolean);
+  const found = [];
+  raw.forEach((d) => {
+    const match = IND_DAYS.find((idDay) => idDay.toLowerCase() === d.toLowerCase());
+    if (match && !found.includes(match)) found.push(match);
+  });
+  if (!found.length && c.schedule) {
+    IND_DAYS.forEach((idDay) => {
+      if (new RegExp(`\\b${idDay}\\b`, "i").test(c.schedule) && !found.includes(idDay)) {
+        found.push(idDay);
+      }
+    });
+  }
+  return found;
+};
+
+const getDefaultBackupDateForClass = (c, activeDayFilter, baseTodayStr) => {
+  const baseStr = String(baseTodayStr || getLocalYmd()).slice(0, 10);
+  const [y, m, d] = baseStr.split("-").map(Number);
+  const baseDate = (y && m && d) ? new Date(y, m - 1, d) : new Date();
+  const classDays = getClassScheduledDays(c);
+  const filterDay = IND_DAYS.find((idDay) => idDay.toLowerCase() === String(activeDayFilter || "").toLowerCase());
+
+  if (filterDay && (!classDays.length || classDays.includes(filterDay))) {
+    for (let i = 0; i < 7; i++) {
+      const cand = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i);
+      if (IND_DAYS[cand.getDay()] === filterDay) return getLocalYmd(cand);
+    }
+  }
+  if (classDays.length) {
+    for (let i = 0; i < 7; i++) {
+      const cand = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i);
+      if (classDays.includes(IND_DAYS[cand.getDay()])) return getLocalYmd(cand);
+    }
+  }
+  return baseStr;
+};
+
 const formatClassSchedule = (c) => {
   if (!c) return "-";
   const days = [c.day_1, c.day_2, c.day_3].map((d) => String(d || "").trim()).filter(Boolean);
@@ -61,7 +117,7 @@ export default function TutorDashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [journeyStudentId, setJourneyStudentId] = useState("");
-  const [sessionDate, setSessionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [sessionDate, setSessionDate] = useState(() => getLocalYmd());
 
   const [classDetail, setClassDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -95,7 +151,7 @@ export default function TutorDashboard() {
   // Tutor Backup State (PDF Hal 4)
   const [backupModalClass, setBackupModalClass] = useState(null);
   const [backupReason, setBackupReason] = useState("");
-  const [backupDate, setBackupDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [backupDate, setBackupDate] = useState(() => getLocalYmd());
   const [backupTutorId, setBackupTutorId] = useState("0");
   const [backupCandidates, setBackupCandidates] = useState([]);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
@@ -129,7 +185,8 @@ export default function TutorDashboard() {
   };
 
   const openRequestBackupModal = (c) => {
-    const defaultDate = sessionDate || new Date().toISOString().slice(0, 10);
+    const todayBase = overview?.server_date || getLocalYmd();
+    const defaultDate = getDefaultBackupDateForClass(c, dayFilter, todayBase);
     setBackupModalClass(c);
     setBackupReason("");
     setBackupDate(defaultDate);
@@ -152,15 +209,14 @@ export default function TutorDashboard() {
     }
     setBackupSubmitting(true);
     try {
-      await request(
-        () =>
-          api.post(`/tutor-portal/classes/${backupModalClass.id}/request-backup`, {
-            substitute_date: backupDate,
-            reason: backupReason.trim(),
-            backup_tutor_id: Number(backupTutorId) || 0,
-          }),
-        { success: "Permintaan tutor backup berhasil diajukan ke sistem!" }
+      const resp = await request(() =>
+        api.post(`/tutor-portal/classes/${backupModalClass.id}/request-backup`, {
+          substitute_date: backupDate,
+          reason: backupReason.trim(),
+          backup_tutor_id: Number(backupTutorId) || 0,
+        })
       );
+      toast.success(resp?.message || "Permintaan tutor backup berhasil diproses!");
       setBackupModalClass(null);
       loadOverview();
     } catch {
@@ -434,17 +490,38 @@ export default function TutorDashboard() {
 
   const classes = overview?.classes || [];
   const branches = overview?.branches || [];
+  const incomingBackups = classes.filter((c) => Boolean(c.is_backup));
+  const studentReschedules = overview?.student_reschedules || [];
 
-  const todayDayName = new Date().toLocaleDateString("id-ID", { weekday: "long" }); // "Senin", "Selasa", dll.
+  const selectClassCard = (c) => {
+    if (c?.is_backup && c?.backup_date) {
+      setSessionDate(String(c.backup_date).slice(0, 10));
+    } else if (c?.is_student_reschedule && c?.new_date) {
+      setSessionDate(String(c.new_date).slice(0, 10));
+    }
+    setSelectedClassId(c.id || c.class_id);
+  };
+
+  const todayYmd = overview?.server_date || getLocalYmd();
+  const todayDayName = getIndonesianDayName(todayYmd) || new Date().toLocaleDateString("id-ID", { weekday: "long" }); // "Senin", "Selasa", dll.
+  const filteredStudentReschedules = studentReschedules.filter((sr) => {
+    const rDate = String(sr.new_date || "").slice(0, 10);
+    if (dayFilter === "Semua Hari") return true;
+    if (dayFilter === "Hari Ini") {
+      return !todayYmd || rDate === todayYmd;
+    }
+    const rDay = getIndonesianDayName(rDate);
+    return rDay.toLowerCase() === dayFilter.toLowerCase();
+  });
   const filteredClasses = classes.filter((c) => {
     if (dayFilter === "Semua Hari") return true;
     if (c.is_backup) {
-      if (c.backup_date && dayFilter === "Hari Ini") {
-        return !overview?.server_date || c.backup_date === overview.server_date;
+      const bDate = String(c.backup_date || "").slice(0, 10);
+      if (bDate && dayFilter === "Hari Ini") {
+        return !todayYmd || bDate === todayYmd;
       }
-      if (c.backup_date) {
-        const dt = new Date(`${c.backup_date}T00:00:00`);
-        const bDay = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][dt.getDay()] || "";
+      if (bDate) {
+        const bDay = getIndonesianDayName(bDate);
         return bDay.toLowerCase() === dayFilter.toLowerCase();
       }
       return true;
@@ -588,6 +665,156 @@ export default function TutorDashboard() {
         </div>
       )}
 
+      {/* Jadwal Pengganti (Backup) yang Dialihkan ke Tutor Ini */}
+      {incomingBackups.length > 0 && (
+        <div className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-indigo-950">
+              <Sparkles size={18} className="text-indigo-600" />
+              <span>Jadwal Kelas Pengganti (Backup) Dialihkan ke Anda</span>
+              <span className="rounded-full bg-indigo-200 px-2.5 py-0.5 text-xs font-bold text-indigo-900">
+                {incomingBackups.length} Kelas
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDayFilter("Semua Hari")}
+              className="text-xs font-bold text-indigo-700 hover:underline"
+            >
+              Tampilkan Semua Hari →
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {incomingBackups.map((bc) => {
+              const bDay = getIndonesianDayName(bc.backup_date);
+              return (
+                <div
+                  key={`banner-bak-${bc.id}-${bc.backup_sub_id || bc.backup_date}`}
+                  className="rounded-xl border border-indigo-200 bg-white p-3.5 shadow-2xs flex flex-col justify-between gap-2.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-900">
+                        {bc.class_type || bc.name} · <span className="text-brand">{bc.level}</span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                        {bDay ? `${bDay}, ${bc.backup_date}` : bc.backup_date}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-600 space-y-0.5">
+                      <div>Cabang: <b>{bc.branch_name || "Pusat"}</b></div>
+                      <div>Jadwal: <b>{formatClassSchedule(bc)}</b></div>
+                      <div>Menggantikan: <b className="text-slate-900">Tutor {bc.original_tutor_name || "-"}</b></div>
+                      {bc.backup_reason && (
+                        <div className="italic text-slate-500">Alasan: "{bc.backup_reason}"</div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    {bDay && (
+                      <button
+                        type="button"
+                        onClick={() => setDayFilter(bDay)}
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        Lihat Tab {bDay}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (bDay) setDayFilter(bDay);
+                        selectClassCard(bc);
+                      }}
+                      className="btn-primary flex-1 !py-1.5 text-[11px] font-bold"
+                    >
+                      Buka Kelas Backup
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Jadwal Reschedule Siswa Private (Warna Rose Berbeda dari Kelas Reguler) */}
+      {studentReschedules.length > 0 && (
+        <div className="rounded-2xl border-2 border-rose-200 bg-rose-50/80 p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-rose-950">
+              <Calendar size={18} className="text-rose-600" />
+              <span>Jadwal Perubahan Reschedule Siswa Private</span>
+              <span className="rounded-full bg-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-900">
+                {studentReschedules.length} Sesi Reschedule
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDayFilter("Semua Hari")}
+              className="text-xs font-bold text-rose-700 hover:underline"
+            >
+              Tampilkan Semua Hari →
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {studentReschedules.map((sr) => {
+              const rDay = getIndonesianDayName(sr.new_date);
+              return (
+                <div
+                  key={`sr-banner-${sr.id}`}
+                  className="rounded-xl border border-rose-300 bg-white p-3.5 shadow-2xs flex flex-col justify-between gap-2.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-black text-white">
+                        Reschedule ke-{sr.reschedule_seq || 1} / 6
+                      </span>
+                      <span className="text-[11px] font-bold text-rose-800">
+                        {rDay ? `${rDay}, ${sr.new_date}` : sr.new_date}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 text-xs font-extrabold text-slate-900">
+                      {sr.student_name || "Siswa Private"} · <span className="text-rose-700">{sr.class_type || "Private"}</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-600 space-y-0.5">
+                      <div>Level: <b>{sr.level || "-"}</b> · Cabang: <b>{sr.branch_name || "Pusat"}</b></div>
+                      <div className="font-bold text-rose-700">Jam Reschedule: {sr.new_time}</div>
+                      {sr.original_date && <div>Jadwal asal: {sr.original_date}</div>}
+                      {sr.reason && <div className="italic text-slate-500">Alasan: "{sr.reason}"</div>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    {rDay && (
+                      <button
+                        type="button"
+                        onClick={() => setDayFilter(rDay)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                      >
+                        Tab {rDay}
+                      </button>
+                    )}
+                    {sr.class_id > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (rDay) setDayFilter(rDay);
+                          setSessionDate(sr.new_date);
+                          setSelectedClassId(sr.class_id);
+                        }}
+                        className="btn-primary !bg-none !bg-rose-600 hover:!bg-rose-700 flex-1 !py-1.5 text-[11px] font-bold"
+                      >
+                        Buka Absen Tgl {sr.new_date}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Daftar Kelas Khusus Tutor Ini (#7 Multi-Cabang) */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -629,7 +856,7 @@ export default function TutorDashboard() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[...Array(3)].map((_, i) => <div key={i} className="card h-44 animate-pulse bg-slate-100" />)}
           </div>
-        ) : filteredClasses.length === 0 ? (
+        ) : filteredClasses.length === 0 && filteredStudentReschedules.length === 0 ? (
           <div className="card flex flex-col items-center justify-center p-10 text-center text-slate-400">
             <School size={40} className="mb-2" />
             <p className="text-sm font-bold text-slate-600">Tidak ada jadwal mengajar untuk {dayFilter}</p>
@@ -637,6 +864,59 @@ export default function TutorDashboard() {
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filteredStudentReschedules.map((sr) => {
+              const rDay = getIndonesianDayName(sr.new_date);
+              const isSelected = sr.class_id > 0 && Number(selectedClassId) === Number(sr.class_id) && sessionDate === sr.new_date;
+              return (
+                <div
+                  key={`sr-card-${sr.id}`}
+                  className={`card flex flex-col justify-between border-2 border-rose-300 bg-rose-50/75 p-4 transition ${
+                    isSelected ? "ring-2 ring-rose-400 shadow-md" : "hover:border-rose-400"
+                  }`}
+                >
+                  <div>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                        Reschedule ke-{sr.reschedule_seq || 1} / 6
+                      </span>
+                      <span className="rounded-full bg-white border border-rose-200 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                        {rDay ? `${rDay}, ${sr.new_date}` : sr.new_date}
+                      </span>
+                    </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-rose-800 border border-rose-200">
+                        <Building2 size={11} /> {sr.branch_name || "Pusat"}
+                      </span>
+                      <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                        Private Reschedule
+                      </span>
+                    </div>
+                    <h3 className="mt-2.5 text-base font-extrabold text-slate-900">
+                      {sr.student_name || "Siswa Private"} · <span className="text-rose-700">{sr.level || "Private"}</span>
+                    </h3>
+                    <div className="mt-1.5 space-y-0.5 text-xs text-slate-700">
+                      <div><b>Jadwal Baru:</b> <span className="font-bold text-rose-800">{sr.new_date} ({sr.new_time})</span></div>
+                      {sr.original_date && <div><b>Jadwal Asal:</b> {sr.original_date}</div>}
+                      {sr.reason && <div className="italic text-slate-600">Alasan: "{sr.reason}"</div>}
+                    </div>
+                  </div>
+                  {sr.class_id > 0 && (
+                    <div className="mt-4 border-t border-rose-200/80 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSessionDate(sr.new_date);
+                          setSelectedClassId(sr.class_id);
+                        }}
+                        className="btn-primary !bg-none !bg-rose-600 hover:!bg-rose-700 w-full !py-2 text-xs font-bold"
+                      >
+                        Buka Lembar Mengajar ({sr.new_date})
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {filteredClasses.map((c) => {
               const selected = c.id === selectedClassId;
               const checkedIn = Boolean(c.today_att_id);
@@ -648,7 +928,7 @@ export default function TutorDashboard() {
                     selected ? "border-brand ring-2 ring-brand/20 shadow-md" : "hover:border-slate-300"
                   }`}
                 >
-                  <div onClick={() => setSelectedClassId(c.id)} className="cursor-pointer">
+                  <div onClick={() => selectClassCard(c)} className="cursor-pointer">
                     {Boolean(c.is_backup) && (
                       <div className="mb-2 inline-flex flex-wrap items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">
                         <Sparkles size={11} className="text-amber-600" /> Kelas Pengganti (Backup: Tutor {c.original_tutor_name || "Lain"}{c.backup_date ? ` · ${c.backup_date}` : ""})
@@ -685,6 +965,10 @@ export default function TutorDashboard() {
                         </span>
                         <span>{isLate ? `Telat ${c.today_late_minutes} mnt` : "Tepat Waktu"}</span>
                       </div>
+                    ) : c.is_backup && c.backup_date && overview?.server_date && c.backup_date !== overview.server_date ? (
+                      <div className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">
+                        <Calendar size={14} /> Jadwal Pengganti: {c.backup_date}
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -700,7 +984,7 @@ export default function TutorDashboard() {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setSelectedClassId(c.id)}
+                        onClick={() => selectClassCard(c)}
                         className={`flex-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                           selected
                             ? "border-transparent bg-gradient-to-r from-brand-dark via-brand to-sky-700 text-white"
@@ -726,35 +1010,45 @@ export default function TutorDashboard() {
                     {!c.is_backup && (
                       <div className="border-t border-slate-100/80 pt-2 text-center space-y-1.5">
                         {c.backup_status === "seeking" ? (
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-900">
-                              <span className="inline-flex items-center gap-1">
-                                <Clock size={12} className="text-amber-600 animate-spin" /> Mencari Pengganti{c.backup_date ? ` (${c.backup_date})` : ""}
-                              </span>
+                          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-900">
+                            <span className="inline-flex items-center gap-1 text-left">
+                              <Clock size={12} className="text-amber-600 animate-spin shrink-0" />
+                              <span>Mencari Pengganti{c.backup_date ? ` (${c.backup_date})` : ""}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCancelBackupRequest(c.backup_req_id)}
+                              className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200 hover:bg-rose-50"
+                            >
+                              Batalkan
+                            </button>
+                          </div>
+                        ) : c.backup_status === "scheduled" ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 text-[11px] font-bold text-indigo-800">
+                            <span className="inline-flex items-center gap-1 text-left">
+                              <Sparkles size={12} className="text-indigo-600 shrink-0" />
+                              <span>Dialihkan ke: <b>Tutor {c.backup_tutor_name}</b>{c.backup_date ? ` (${c.backup_date})` : ""}</span>
+                            </span>
+                            {c.backup_req_id && (
                               <button
                                 type="button"
                                 onClick={() => handleCancelBackupRequest(c.backup_req_id)}
-                                className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200 hover:bg-rose-50"
+                                className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200 hover:bg-rose-50"
                               >
                                 Batalkan
                               </button>
-                            </div>
+                            )}
                           </div>
-                        ) : c.backup_status === "scheduled" ? (
-                          <div className="flex items-center justify-center gap-1.5 rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 text-[11px] font-bold text-indigo-800">
-                            <Sparkles size={12} className="text-indigo-600 shrink-0" />
-                            <span>Digantikan oleh: <b>Tutor {c.backup_tutor_name}</b>{c.backup_date ? ` (${c.backup_date})` : ""}</span>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => openRequestBackupModal(c)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline transition"
-                          >
-                            <UserMinus size={12} />
-                            Tidak bisa hadir kelas &amp; butuh tutor backup?
-                          </button>
-                        )}
+                        ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => openRequestBackupModal(c)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline transition"
+                        >
+                          <UserMinus size={12} />
+                          {c.backup_status ? "Ajukan backup untuk tanggal lain?" : "Tidak bisa hadir kelas & butuh tutor backup?"}
+                        </button>
                       </div>
                     )}
                   </div>
@@ -979,14 +1273,21 @@ export default function TutorDashboard() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {rows.map((s, idx) => (
-                      <tr key={s.student_id} className="hover:bg-slate-50/80">
+                      <tr key={s.student_id} className={s.is_reschedule ? "bg-rose-50/90 border-l-4 border-l-rose-500" : "hover:bg-slate-50/80"}>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand">
+                            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.is_reschedule ? "bg-rose-600 text-white" : "bg-brand-50 text-brand"}`}>
                               {idx + 1}
                             </span>
                             <div>
-                              <div className="font-bold text-slate-900">{s.name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-bold text-slate-900">{s.name}</span>
+                                {s.is_reschedule && (
+                                  <span className="rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-800">
+                                    Reschedule ke-{s.reschedule_seq || 1}/6{s.reschedule_new_time ? ` · ${s.reschedule_new_time}` : ""}
+                                  </span>
+                                )}
+                              </div>
                               <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                                 <span>{s.level || "-"}</span>
                               </div>
@@ -1204,6 +1505,20 @@ export default function TutorDashboard() {
                 onChange={handleBackupDateChange}
                 className="w-full text-xs"
               />
+              {(() => {
+                const pickedDay = getIndonesianDayName(backupDate);
+                const clsDays = getClassScheduledDays(backupModalClass);
+                const mismatch = clsDays.length > 0 && pickedDay && !clsDays.includes(pickedDay);
+                return (
+                  <div className={`mt-1.5 text-[11px] font-semibold ${mismatch ? "rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-800" : "text-slate-600"}`}>
+                    {mismatch
+                      ? `⚠️ Tanggal ${backupDate} adalah hari ${pickedDay}, sedangkan jadwal kelas ini hari ${clsDays.join(" & ")}.`
+                      : pickedDay
+                      ? `Hari terpilih: ${pickedDay} (${backupDate})`
+                      : null}
+                  </div>
+                );
+              })()}
             </div>
 
             <div>

@@ -405,7 +405,27 @@ export const RESOURCES = {
     getColumns: (user) => {
       const isStudent = user?.role === "siswa";
       return [
-        { key: "date", label: "Tanggal", render: (v) => String(v || "").slice(0, 10) || "-" },
+        {
+          key: "date",
+          label: "Tanggal",
+          render: (v, r) => {
+            const dStr = String(v || "").slice(0, 10) || "-";
+            if (!r?.is_reschedule) return dStr;
+            return React.createElement(
+              "div",
+              { className: "space-y-1" },
+              React.createElement("div", { className: "font-bold text-rose-800" }, dStr),
+              React.createElement(
+                "span",
+                { className: "inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-800" },
+                `Reschedule ke-${r.reschedule_seq || 1}/6`
+              ),
+              r.reschedule_new_time
+                ? React.createElement("div", { className: "text-[10px] font-semibold text-rose-700" }, `Jam: ${r.reschedule_new_time}`)
+                : null
+            );
+          },
+        },
         { key: "student_name", label: "Siswa", bold: true, render: (v, r) => v || (r.student_id ? `#${r.student_id}` : "-") },
         {
           key: "class_name",

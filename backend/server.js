@@ -79,7 +79,7 @@ const RESOURCES = {
   students: { fields: ["name", "parent_name", "parent_phone", "class_id", "class_type", "level", "pricelist", "branch_id", "user_id", "parent_user_id", "joined_at", "left_at", "status", "course_completed", "completed_at", "certificate_delivery", "certificate_url", "certificate_code", "nickname", "gender", "birth_place", "birth_date", "school_origin", "school_grade", "religion", "siblings_count", "child_number", "housing_complex", "address", "student_wa", "parent_father_name", "parent_father_job", "parent_mother_name", "parent_mother_job", "parent_religion", "parent_education", "parent_wa", "marketing_source", "reason_choosing", "stop_reason", "tshirt_size", "registration_fee_status"], search: ["t.name", "t.parent_name", "b.name", "c.name", "t.class_type", "t.level", "t.nickname", "t.housing_complex"], select: "t.*, b.name AS branch_name, COALESCE(c.class_type, c.name) AS class_name, c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, su.name AS student_account_name, pu.name AS parent_account_name", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN users su ON su.id=t.user_id LEFT JOIN users pu ON pu.id=t.parent_user_id", scoped: true, tutorClassStudentScoped: true, r: [...STAFF, "tutor"], c: STAFF, u: STAFF },
   products: { fields: ["name", "category", "age_group", "price", "stock", "image", "description"], search: ["t.name", "t.category", "t.age_group"], select: "t.*", join: "", r: ALL, c: STAFF, u: STAFF },
   bills: { fields: ["student_id", "title", "month", "amount", "discount", "due_date", "status", "payment_method", "proof", "paid_at", "notes", "branch_id", "is_cash"], search: ["t.title", "t.month", "s.name", "b.name"], select: "t.*, s.name AS student_name, s.parent_phone, b.name AS branch_name", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkScoped: true, r: ALL, c: STAFF, u: STAFF },
-  attendance: { fields: ["student_id", "class_id", "date", "status", "branch_id"], search: ["t.status", "s.name", "c.name", "b.name"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS level, b.name AS branch_name, (SELECT COUNT(*) FROM attendance a_h WHERE a_h.student_id=t.student_id AND a_h.status='hadir') AS total_hadir, (SELECT COUNT(*) FROM attendance a_th WHERE a_th.student_id=t.student_id AND a_th.status IN ('izin', 'sakit', 'alpha')) AS total_tidak_hadir, COALESCE(c.class_type, c.name, s.class_type) AS resolved_class_type", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkScoped: true, tutorClassScoped: true, r: ALL, c: [...STAFF, "tutor"], u: STAFF },
+  attendance: { fields: ["student_id", "class_id", "date", "status", "branch_id"], search: ["t.status", "s.name", "c.name", "b.name"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS level, b.name AS branch_name, (SELECT COUNT(*) FROM attendance a_h WHERE a_h.student_id=t.student_id AND a_h.status='hadir') AS total_hadir, (SELECT COUNT(*) FROM attendance a_th WHERE a_th.student_id=t.student_id AND a_th.status IN ('izin', 'sakit', 'alpha')) AS total_tidak_hadir, COALESCE(c.class_type, c.name, s.class_type) AS resolved_class_type, (SELECT cr.id FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS is_reschedule, (SELECT COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_seq, (SELECT cr.new_time FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_new_time, (SELECT DATE_FORMAT(cr.original_date, '%Y-%m-%d') FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_original_date, (SELECT cr.reason FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_reason", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkScoped: true, tutorClassScoped: true, r: ALL, c: [...STAFF, "tutor"], u: STAFF },
   tutor_attendance: { fields: ["tutor_id", "class_id", "branch_id", "date", "check_in", "late_minutes", "status", "notes"], search: ["u.name", "c.name", "b.name", "t.status", "t.notes"], select: "t.*, u.name AS tutor_name, COALESCE(c.class_type, c.name) AS class_name, b.name AS branch_name", join: "LEFT JOIN users u ON u.id=t.tutor_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, tutorScoped: true, r: [...STAFF, "tutor"], c: [...STAFF, "tutor"], u: STAFF },
   expenses: { fields: ["title", "category", "amount", "expense_date", "branch_id", "notes"], search: ["t.title", "t.category", "b.name", "t.notes"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, r: STAFF, c: STAFF, u: STAFF },
   learning_reports: { fields: ["student_id", "class_id", "tutor_id", "branch_id", "report_month", "report_date", "material", "homework", "formative_score", "summative_score", "speaking_score", "notes"], search: ["s.name", "c.name", "u.name", "t.material", "t.homework", "t.report_month"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS class_level, c.schedule, c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, u.name AS tutor_name, b.name AS branch_name, COALESCE((SELECT cap.photo_url FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.photo_url FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_photo_url, COALESCE((SELECT cap.session_time FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.session_time FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_session_time, COALESCE((SELECT cap.attendance_summary FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.attendance_summary FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_attendance_summary, COALESCE((SELECT cap.notes FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.notes FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_notes", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN users u ON u.id=t.tutor_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, tutorAutoId: true, tutorReportScoped: true, studentLinkScoped: true, r: ALL, c: [...STAFF, "tutor"], u: [...STAFF, "tutor"] },
@@ -152,7 +152,7 @@ async function validateClassScheduleConflict(tutorId, day1, day2, day3, timeStar
   const rawDays = [day1, day2, day3].filter(Boolean);
   if (!rawDays.length) return;
   const stdDays = rawDays.map((d) => DAY_STANDARDIZED[String(d).trim().toLowerCase()] || String(d).trim());
-  
+
   const startMins = parseTimeMinute(timeStart);
   let endMins = parseTimeMinute(timeEnd);
   if (startMins !== null && endMins === null) endMins = startMins + 90; // default session length 90 mins
@@ -383,39 +383,39 @@ app.post("/api/auth/register", wrap(async (req, res) => {
               ?,?,?,?,?,?,?,?, 'unpaid',?,?,?,?,?,
               ?,?,?,?,?,?,?,
               ?,?)`,
-        [
-          studentName,
-          role === "ortu" ? name : null,
-          phone,
-          defaultClassType,
-          defaultLevel,
-          defaultBranchId,
-          role === "siswa" ? userId : null,
-          role === "ortu" ? userId : null,
-          today,
-          nickname,
-          gender,
-          birthPlace,
-          birthDate,
-          schoolOrigin,
-          schoolGrade,
-          religion,
-          tshirtSize || null,
-          siblingsCount,
-          childNumber,
-          housingComplex,
-          address,
-          studentWa,
-          parentFatherName,
-          parentFatherJob,
-          parentMotherName,
-          parentMotherJob,
-          parentReligion,
-          parentEducation,
-          parentWa,
-          marketingSource,
-          reasonChoosing,
-        ]
+      [
+        studentName,
+        role === "ortu" ? name : null,
+        phone,
+        defaultClassType,
+        defaultLevel,
+        defaultBranchId,
+        role === "siswa" ? userId : null,
+        role === "ortu" ? userId : null,
+        today,
+        nickname,
+        gender,
+        birthPlace,
+        birthDate,
+        schoolOrigin,
+        schoolGrade,
+        religion,
+        tshirtSize || null,
+        siblingsCount,
+        childNumber,
+        housingComplex,
+        address,
+        studentWa,
+        parentFatherName,
+        parentFatherJob,
+        parentMotherName,
+        parentMotherJob,
+        parentReligion,
+        parentEducation,
+        parentWa,
+        marketingSource,
+        reasonChoosing,
+      ]
     );
   }
 
@@ -704,7 +704,7 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
 
   const [rawStudents] = isPortal
     ? await pool.query(
-        `SELECT s.*,
+      `SELECT s.*,
           COALESCE(c.class_type, c.name, s.class_type) AS class_type,
           COALESCE(c.class_type, c.name, s.class_type) AS class_name,
           COALESCE(NULLIF(c.level,''), s.level) AS level,
@@ -725,8 +725,8 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
          LEFT JOIN branches b ON b.id=s.branch_id
          WHERE s.user_id=? OR s.parent_user_id=?
          ORDER BY s.id ASC`,
-        [req.user.id, req.user.id]
-      )
+      [req.user.id, req.user.id]
+    )
     : [[]];
 
   // #4: Ortu tidak melihat nama tutor, tetapi tetap melihat link class meeting sesuai kelas/cabangnya
@@ -847,6 +847,30 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
     speakingProgress = spRows || [];
   }
 
+  let recentReschedules = [];
+  if (activeStuIds.length) {
+    const rph = activeStuIds.map(() => "?").join(",");
+    const [resRows] = await pool.query(
+      `SELECT cr.id, cr.student_id, cr.class_id, cr.tutor_id, cr.month,
+              COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) AS reschedule_seq,
+              DATE_FORMAT(cr.original_date, '%Y-%m-%d') AS original_date,
+              cr.original_time,
+              DATE_FORMAT(cr.new_date, '%Y-%m-%d') AS new_date,
+              cr.new_time,
+              cr.reason, cr.status,
+              s.name AS student_name,
+              COALESCE(c.class_type, c.name, s.class_type) AS class_name
+       FROM class_reschedules cr
+       LEFT JOIN students s ON s.id=cr.student_id
+       LEFT JOIN classes c ON c.id=cr.class_id
+       WHERE (cr.student_id IN (${rph}) OR cr.user_id=?) AND COALESCE(cr.status,'confirmed')<>'cancelled'
+       ORDER BY cr.new_date DESC, cr.id DESC
+       LIMIT 20`,
+      [...activeStuIds, req.user.id]
+    ).catch(() => [[]]);
+    recentReschedules = resRows || [];
+  }
+
   const [announcements] = await pool.query("SELECT t.*, b.name AS branch_name FROM announcements t LEFT JOIN branches b ON b.id=t.branch_id ORDER BY t.id DESC LIMIT 4");
   res.json({
     success: true,
@@ -856,6 +880,7 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
       attendance: att,
       bills: billSummary,
       recentReports,
+      recentReschedules,
       achievements: { uas100Count, freeSppEarned: Math.floor(uas100Count / 20), claimedFreeSpp, progressToNext: uas100Count % 20 },
       videoCount,
       activityPhotos,
@@ -945,54 +970,105 @@ app.get("/api/portal/certificate/:studentId", auth, can([...STAFF, "siswa", "ort
   });
 }));
 
-// #7 Fitur Reschedule Khusus Kelas Private
+// #7 Fitur Reschedule Khusus Kelas Private (Jatah 6x per 12x Pertemuan / Durasi 3 Bulan, tidak dipakai = hangus)
+async function computePrivateRescheduleQuota(studentId, userId, isEmployee) {
+  let stu = null;
+  if (studentId) {
+    const [[s]] = await pool.query("SELECT id, joined_at, created_at FROM students WHERE id=?", [studentId]);
+    stu = s || null;
+  } else {
+    const [[s]] = await pool.query("SELECT id, joined_at, created_at FROM students WHERE user_id=? OR parent_user_id=? ORDER BY id ASC LIMIT 1", [userId, userId]);
+    stu = s || null;
+  }
+
+  const resolvedStudentId = stu?.id || studentId || null;
+  const toYmd = (dt) => {
+    const d = dt instanceof Date ? dt : new Date(dt);
+    if (Number.isNaN(d.getTime())) return getServerNowParts().date;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const addDaysYmd = (ymd, days) => {
+    const [y, m, d] = ymd.split("-").map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    return toYmd(dt);
+  };
+
+  let anchorYmd = null;
+  if (stu?.joined_at) anchorYmd = toYmd(stu.joined_at);
+  else if (stu?.created_at) anchorYmd = toYmd(stu.created_at);
+
+  if (!anchorYmd && resolvedStudentId) {
+    const [[earliestAtt]] = await pool.query("SELECT MIN(date) AS d FROM attendance WHERE student_id=?", [resolvedStudentId]);
+    if (earliestAtt?.d) anchorYmd = toYmd(earliestAtt.d);
+  }
+  if (!anchorYmd) {
+    const [[earliestRes]] = await pool.query(
+      resolvedStudentId
+        ? "SELECT MIN(DATE(created_at)) AS d FROM class_reschedules WHERE (student_id=? OR user_id=?) AND COALESCE(status,'confirmed')<>'cancelled'"
+        : "SELECT MIN(DATE(created_at)) AS d FROM class_reschedules WHERE user_id=? AND COALESCE(status,'confirmed')<>'cancelled'",
+      resolvedStudentId ? [resolvedStudentId, userId] : [userId]
+    );
+    if (earliestRes?.d) anchorYmd = toYmd(earliestRes.d);
+  }
+
+  const todayYmd = getServerNowParts().date;
+  if (!anchorYmd) anchorYmd = todayYmd;
+
+  const [ay, am, ad] = anchorYmd.split("-").map(Number);
+  const [ty, tm, td] = todayYmd.split("-").map(Number);
+  const anchorMs = new Date(ay, am - 1, ad).getTime();
+  const todayMs = new Date(ty, tm - 1, td).getTime();
+  const elapsedDays = Math.max(0, Math.floor((todayMs - anchorMs) / 86400000));
+
+  let totalMeetings = 0;
+  if (resolvedStudentId) {
+    const [[mRow]] = await pool.query("SELECT COUNT(*) cnt FROM attendance WHERE student_id=?", [resolvedStudentId]);
+    totalMeetings = Number(mRow?.cnt || 0);
+  }
+
+  const cycleByTime = Math.floor(elapsedDays / 90);
+  const cycleIndex = Math.max(0, cycleByTime);
+  const windowStart = addDaysYmd(anchorYmd, cycleIndex * 90);
+  const windowEnd = addDaysYmd(windowStart, 89);
+
+  const [[r]] = await pool.query(
+    resolvedStudentId
+      ? "SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND COALESCE(status,'confirmed')<>'cancelled' AND DATE(created_at) BETWEEN ? AND ?"
+      : "SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND COALESCE(status,'confirmed')<>'cancelled' AND DATE(created_at) BETWEEN ? AND ?",
+    resolvedStudentId ? [resolvedStudentId, userId, windowStart, windowEnd] : [userId, windowStart, windowEnd]
+  );
+
+  const maxLimit = 6;
+  const usedCount = Number(r?.cnt || 0);
+  const remaining = Math.max(0, maxLimit - usedCount);
+
+  return {
+    studentId: resolvedStudentId,
+    isEmployee,
+    maxLimit,
+    meetingsPerCycle: 12,
+    durationMonths: 3,
+    totalMeetings,
+    usedCount,
+    remaining,
+    allowed: remaining > 0,
+    windowStart,
+    windowEnd,
+    periodLabel: `Periode 3 Bulan (${windowStart} s/d ${windowEnd})`,
+    rulesNote: "Setiap 12x pertemuan memiliki jatah 6x reschedule dalam durasi 3 bulan. Jatah yang tidak dipakai akan hangus.",
+    monthUsed: usedCount,
+    monthMax: maxLimit,
+    monthRemaining: remaining,
+    threeMonthRemaining: remaining,
+    threeMonthMax: maxLimit,
+  };
+}
+
 app.get("/api/portal/reschedule-quota", auth, can(["siswa", "ortu"]), wrap(async (req, res) => {
   const isEmployee = req.user.role === "siswa";
   const studentId = req.query.student_id ? Number(req.query.student_id) : null;
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-
-  let maxLimit = isEmployee ? 6 : 2;
-  let usedCount = 0;
-  let periodLabel = isEmployee ? "Periode 3 Bulan Terakhir" : `Bulan ${currentMonth}`;
-
-  if (isEmployee) {
-    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const [[r]] = await pool.query(
-      studentId
-        ? "SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND created_at >= ?"
-        : "SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND created_at >= ?",
-      studentId ? [studentId, req.user.id, ninetyDaysAgo] : [req.user.id, ninetyDaysAgo]
-    );
-    usedCount = Number(r.cnt || 0);
-  } else {
-    const [[r]] = await pool.query(
-      studentId
-        ? "SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND month=?"
-        : "SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND month=?",
-      studentId ? [studentId, req.user.id, currentMonth] : [req.user.id, currentMonth]
-    );
-    usedCount = Number(r.cnt || 0);
-  }
-
-  const remaining = Math.max(0, maxLimit - usedCount);
-
-  res.json({
-    success: true,
-    data: {
-      isEmployee,
-      maxLimit,
-      usedCount,
-      remaining,
-      periodLabel,
-      allowed: remaining > 0,
-      monthUsed: usedCount,
-      monthMax: maxLimit,
-      monthRemaining: remaining,
-      threeMonthRemaining: isEmployee ? remaining : 0,
-      threeMonthMax: isEmployee ? maxLimit : 6,
-    },
-  });
+  const quota = await computePrivateRescheduleQuota(studentId, req.user.id, isEmployee);
+  res.json({ success: true, data: quota });
 }));
 
 app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req, res) => {
@@ -1006,6 +1082,13 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
 
   // Resolve student & class if missing
   let stu = null;
+  if (!studentId) {
+    const [[autoStu]] = await pool.query(
+      "SELECT id FROM students WHERE user_id=? OR parent_user_id=? ORDER BY id ASC LIMIT 1",
+      [req.user.id, req.user.id]
+    );
+    if (autoStu?.id) studentId = Number(autoStu.id);
+  }
   if (studentId) {
     const [[s]] = await pool.query(
       `SELECT s.*, c.tutor_id AS class_tutor_id, COALESCE(c.class_type, c.name, s.class_type) AS resolved_class_type
@@ -1071,37 +1154,16 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
     return fail(res, 400, "Fitur reschedule mandiri hanya berlaku untuk Kelas Private");
   }
 
-  // 2. Check quota
-  const maxLimit = isEmployee ? 6 : 2;
-  let usedCount = 0;
-  if (isEmployee) {
-    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const [[r]] = await pool.query(
-      studentId
-        ? "SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND created_at >= ?"
-        : "SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND created_at >= ?",
-      studentId ? [studentId, req.user.id, ninetyDaysAgo] : [req.user.id, ninetyDaysAgo]
-    );
-    usedCount = Number(r.cnt || 0);
-  } else {
-    const [[r]] = await pool.query(
-      studentId
-        ? "SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND month=?"
-        : "SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND month=?",
-      studentId ? [studentId, req.user.id, currentMonth] : [req.user.id, currentMonth]
-    );
-    usedCount = Number(r.cnt || 0);
-  }
-
-  if (usedCount >= maxLimit) {
+  // 2. Check quota (6x per 12 meetings / 3 months, unused expires)
+  const quota = await computePrivateRescheduleQuota(studentId, req.user.id, isEmployee);
+  if (quota.usedCount >= quota.maxLimit) {
     return fail(
       res,
       400,
-      isEmployee
-        ? "Batas kuota reschedule kelas karyawan (maksimal 6x dalam 3 bulan) telah terpenuhi."
-        : "Batas kuota reschedule kelas private bulan ini (maksimal 2x per bulan) telah terpenuhi. Sisa kuota bulan sebelumnya tidak dapat diakumulasikan (hangus)."
+      "Batas jatah reschedule kelas private (maksimal 6x per 12x pertemuan / durasi 3 bulan) telah terpenuhi. Jatah yang tidak dipakai otomatis hangus."
     );
   }
+  const rescheduleSeq = quota.usedCount + 1;
 
   // 3. Verify tutor availability (anti-bentrok)
   const targetTutorId = tutorId || (cls && cls.tutor_id) || 0;
@@ -1138,9 +1200,9 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
     }
   }
 
-  // 4. Save reschedule record
+  // 4. Save reschedule record with ordinal reschedule_seq (1..6)
   const [ins] = await pool.query(
-    "INSERT INTO class_reschedules(student_id, user_id, class_id, tutor_id, month, original_date, original_time, new_date, new_time, reason, status) VALUES(?,?,?,?,?,?,?,?,?,?, 'confirmed')",
+    "INSERT INTO class_reschedules(student_id, user_id, class_id, tutor_id, month, original_date, original_time, new_date, new_time, reason, status, reschedule_seq) VALUES(?,?,?,?,?,?,?,?,?,?, 'confirmed', ?)",
     [
       studentId || 0,
       req.user.id,
@@ -1152,6 +1214,7 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
       newDate,
       newTime,
       reason || "Reschedule Mandiri Siswa Private",
+      rescheduleSeq,
     ]
   );
 
@@ -1163,8 +1226,8 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
 
   res.status(201).json({
     success: true,
-    data: { id: ins.insertId },
-    message: "Jadwal kelas berhasil di-reschedule!",
+    data: { id: ins.insertId, reschedule_seq: rescheduleSeq, remaining: Math.max(0, quota.maxLimit - rescheduleSeq) },
+    message: `Jadwal kelas berhasil di-reschedule! (Reschedule ke-${rescheduleSeq} dari ${quota.maxLimit})`,
   });
 }));
 
@@ -1978,7 +2041,7 @@ app.post("/api/placement-test/submit", wrap(async (req, res) => {
       await pool.query(
         "INSERT INTO student_speaking_progress (student_id, type, period_label, title, video_url, notes, uploaded_by) VALUES (?, 'before', 'Before (Awal Masuk)', 'Speaking Video Placement Test', ?, 'Video speaking awal masuk dari Placement Test.', ?)",
         [studentId, speakingVideoUrl, userId || 1]
-      ).catch(() => {});
+      ).catch(() => { });
     }
   }
 
@@ -2312,6 +2375,7 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
       ta.status AS today_status,
       1 AS is_backup,
       ts.id AS backup_sub_id,
+      ts.status AS backup_status,
       DATE_FORMAT(ts.substitute_date, '%Y-%m-%d') AS backup_date,
       orig.name AS original_tutor_name,
       ts.reason AS backup_reason
@@ -2325,9 +2389,10 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
     [req.user.id, now.date, req.user.id, now.date]
   );
 
-  // Permintaan Tutor Pengganti (Backup) yang butuh di-ACC oleh tutor yang memenuhi kriteria (Cabang sama & Level sama)
+  // Permintaan Tutor Pengganti (Backup) yang butuh di-ACC oleh tutor yang memenuhi kriteria (Cabang sama & Level sama),
+  // namun bila tutor sudah dipilih langsung (ts.backup_tutor_id = req.user.id), selalu tampilkan tanpa filter level/cabang.
   const [pendingBackupRequests] = await pool.query(
-    `SELECT ts.id, ts.class_id, ts.branch_id, ts.substitute_date, ts.reason, ts.created_at, ts.backup_tutor_id,
+    `SELECT ts.id, ts.class_id, ts.branch_id, DATE_FORMAT(ts.substitute_date, '%Y-%m-%d') AS substitute_date, ts.reason, ts.created_at, ts.backup_tutor_id,
             c.name AS class_name, COALESCE(c.class_type, c.name) AS class_type, c.level, c.schedule,
             c.day_1, c.day_2, c.day_3, c.time_start, c.time_end,
             b.name AS branch_name,
@@ -2340,16 +2405,25 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
      LEFT JOIN users target ON target.id=ts.backup_tutor_id
      WHERE ts.status = 'seeking'
        AND ts.original_tutor_id != ?
-       AND (ts.backup_tutor_id = ? OR ts.backup_tutor_id = 0 OR ts.backup_tutor_id IS NULL)
        AND ts.substitute_date >= ?
-       AND (c.branch_id IS NULL OR c.branch_id IN (SELECT branch_id FROM users WHERE id=? UNION SELECT branch_id FROM tutor_branches WHERE tutor_id=?))
        AND (
-         c.level IS NULL
-         OR c.level IN (SELECT DISTINCT c2.level FROM classes c2 WHERE c2.tutor_id=?)
-         OR (SELECT COUNT(*) FROM classes c3 WHERE c3.tutor_id=?) = 0
+         ts.backup_tutor_id = ?
+         OR (
+           (ts.backup_tutor_id = 0 OR ts.backup_tutor_id IS NULL)
+           AND (c.branch_id IS NULL OR c.branch_id IN (
+             SELECT branch_id FROM users WHERE id=?
+             UNION SELECT branch_id FROM tutor_branches WHERE tutor_id=?
+             UNION SELECT branch_id FROM classes WHERE tutor_id=?
+           ))
+           AND (
+             c.level IS NULL
+             OR c.level IN (SELECT DISTINCT c2.level FROM classes c2 WHERE c2.tutor_id=?)
+             OR (SELECT COUNT(*) FROM classes c3 WHERE c3.tutor_id=?) = 0
+           )
+         )
        )
      ORDER BY ts.substitute_date ASC, ts.id DESC`,
-    [req.user.id, req.user.id, now.date, req.user.id, req.user.id, req.user.id, req.user.id]
+    [req.user.id, now.date, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id]
   );
 
   const allClasses = [...classes, ...backupClasses].map((c) => ({
@@ -2380,6 +2454,31 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
     branchMap.get(key).class_count += 1;
   });
 
+  // Jadwal Reschedule Siswa Private yang masuk ke jadwal tutor ini
+  const [studentReschedules] = await pool.query(
+    `SELECT cr.id, cr.student_id, cr.class_id, cr.tutor_id,
+            COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) AS reschedule_seq,
+            DATE_FORMAT(cr.original_date, '%Y-%m-%d') AS original_date,
+            cr.original_time,
+            DATE_FORMAT(cr.new_date, '%Y-%m-%d') AS new_date,
+            cr.new_time,
+            cr.reason, cr.status,
+            s.name AS student_name,
+            COALESCE(c.class_type, c.name, s.class_type, 'Private') AS class_type,
+            COALESCE(c.level, s.level) AS level,
+            COALESCE(c.branch_id, s.branch_id) AS branch_id,
+            b.name AS branch_name
+     FROM class_reschedules cr
+     LEFT JOIN students s ON s.id=cr.student_id
+     LEFT JOIN classes c ON c.id=cr.class_id
+     LEFT JOIN branches b ON b.id=COALESCE(c.branch_id, s.branch_id)
+     WHERE (cr.tutor_id=? OR c.tutor_id=?)
+       AND cr.new_date >= ?
+       AND COALESCE(cr.status,'confirmed') <> 'cancelled'
+     ORDER BY cr.new_date ASC, cr.id ASC`,
+    [req.user.id, req.user.id, now.date]
+  ).catch(() => [[]]);
+
   res.json({
     success: true,
     data: {
@@ -2388,6 +2487,7 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
       branches: Array.from(branchMap.values()),
       classes: allClasses,
       pending_backup_requests: normalizedPendingBackups,
+      student_reschedules: studentReschedules || [],
     },
   });
 }));
@@ -2878,12 +2978,25 @@ app.get("/api/tutor-portal/class/:id", auth, can(["tutor"]), wrap(async (req, re
   );
 
   const [students] = await pool.query(
-    `SELECT s.id, s.name, s.level, s.class_type, s.parent_name, s.parent_phone
+    `SELECT DISTINCT s.id, s.name, s.level, s.class_type, s.parent_name, s.parent_phone
      FROM students s
-     WHERE s.class_id=? AND s.status='active'
+     LEFT JOIN class_reschedules cr ON cr.student_id=s.id AND cr.class_id=? AND cr.new_date=? AND COALESCE(cr.status,'confirmed')<>'cancelled'
+     WHERE (s.class_id=? AND s.status='active') OR cr.id IS NOT NULL
      ORDER BY s.name ASC`,
-    [classId]
+    [classId, date, classId]
   );
+
+  const [rescheduleRowsOnDate] = await pool.query(
+    `SELECT cr.student_id, cr.new_time, DATE_FORMAT(cr.original_date, '%Y-%m-%d') AS original_date, cr.reason,
+            COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) AS reschedule_seq
+     FROM class_reschedules cr
+     WHERE cr.new_date=? AND COALESCE(cr.status,'confirmed')<>'cancelled' AND (cr.class_id=? OR cr.student_id IN (SELECT id FROM students WHERE class_id=?))`,
+    [date, classId, classId]
+  ).catch(() => [[]]);
+  const resMap = new Map();
+  (rescheduleRowsOnDate || []).forEach((rr) => {
+    if (!resMap.has(rr.student_id)) resMap.set(rr.student_id, rr);
+  });
 
   const [attRows] = await pool.query(
     "SELECT student_id, status FROM attendance WHERE class_id=? AND date=?",
@@ -2904,6 +3017,7 @@ app.get("/api/tutor-portal/class/:id", auth, can(["tutor"]), wrap(async (req, re
 
   const hydratedStudents = students.map((s) => {
     const rep = repMap.get(s.id) || null;
+    const rs = resMap.get(s.id) || null;
     return {
       student_id: s.id,
       name: s.name,
@@ -2917,6 +3031,11 @@ app.get("/api/tutor-portal/class/:id", auth, can(["tutor"]), wrap(async (req, re
       summative_score: rep?.summative_score ?? "",
       speaking_score: rep?.speaking_score ?? "",
       notes: rep?.notes || "",
+      is_reschedule: Boolean(rs),
+      reschedule_seq: rs?.reschedule_seq || null,
+      reschedule_new_time: rs?.new_time || null,
+      reschedule_original_date: rs?.original_date || null,
+      reschedule_reason: rs?.reason || null,
     };
   });
 
@@ -2955,7 +3074,13 @@ app.post("/api/tutor-portal/class/:id/save-session", auth, can(["tutor"]), wrap(
   const entries = Array.isArray(req.body.entries) ? req.body.entries : [];
   if (!entries.length) return fail(res, 400, "Tidak ada data siswa untuk disimpan");
 
-  const [validStudents] = await pool.query("SELECT id FROM students WHERE class_id=?", [classId]);
+  const [validStudents] = await pool.query(
+    `SELECT DISTINCT s.id
+     FROM students s
+     LEFT JOIN class_reschedules cr ON cr.student_id=s.id AND cr.class_id=? AND cr.new_date=? AND COALESCE(cr.status,'confirmed')<>'cancelled'
+     WHERE s.class_id=? OR cr.id IS NOT NULL`,
+    [classId, date, classId]
+  );
   const validSet = new Set(validStudents.map((s) => s.id));
 
   let attendanceSaved = 0;
@@ -3207,23 +3332,29 @@ app.get("/api/tutor-portal/classes/:id/backup-candidates", auth, can(["tutor", .
   );
   if (!cls) return fail(res, 404, "Kelas tidak ditemukan");
 
-  const dateObj = new Date(date + "T00:00:00");
+  const datePart = String(date || "").slice(0, 10);
+  const [dy, dm, dd] = datePart.split("-").map(Number);
+  const dateObj = (dy && dm && dd) ? new Date(dy, dm - 1, dd) : new Date(datePart + "T00:00:00");
   const DAYS_MAP = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   const targetDay = DAYS_MAP[dateObj.getDay()] || "Senin";
 
   const cStartMins = parseTimeMinute(cls.time_start) ?? parseScheduleStartMinutes(cls.schedule);
   const cEndMins = parseTimeMinute(cls.time_end) ?? (cStartMins !== null ? cStartMins + 90 : null);
 
-  // Ambil semua tutor aktif di cabang yang sama kecuali pengajar kelas ini
+  // Ambil semua tutor aktif di cabang yang sama (termasuk tutor multi-cabang yang mengajar di cabang tsb) kecuali pengajar kelas ini
   const [candidates] = await pool.query(
     `SELECT u.id, u.name, u.phone, u.email, b.name AS branch_name,
             (SELECT COUNT(*) FROM classes c2 WHERE c2.tutor_id=u.id AND c2.level=?) AS has_taught_level
      FROM users u
      LEFT JOIN branches b ON b.id=u.branch_id
      WHERE u.role='tutor' AND COALESCE(u.status,'active')='active' AND u.id != ?
-       AND (u.branch_id = ? OR EXISTS (SELECT 1 FROM tutor_branches tb WHERE tb.tutor_id=u.id AND tb.branch_id=?))
+       AND (
+         u.branch_id = ?
+         OR EXISTS (SELECT 1 FROM tutor_branches tb WHERE tb.tutor_id=u.id AND tb.branch_id=?)
+         OR EXISTS (SELECT 1 FROM classes cb WHERE cb.tutor_id=u.id AND cb.branch_id=?)
+       )
      ORDER BY has_taught_level DESC, u.name ASC`,
-    [cls.level, cls.tutor_id, cls.branch_id, cls.branch_id]
+    [cls.level, cls.tutor_id, cls.branch_id, cls.branch_id, cls.branch_id]
   );
 
   const candidateResults = [];
@@ -3311,10 +3442,33 @@ app.post("/api/tutor-portal/classes/:id/request-backup", auth, can(["tutor"]), w
   const [[cls]] = await pool.query("SELECT * FROM classes WHERE id=? AND tutor_id=?", [classId, req.user.id]);
   if (!cls) return fail(res, 404, "Kelas tidak ditemukan atau Anda bukan pengajar kelas ini");
 
+  // Validasi agar tanggal backup sesuai dengan hari jadwal kelas yang dipilih
+  const cleanDate = String(date || "").slice(0, 10);
+  const [dy, dm, dd] = cleanDate.split("-").map(Number);
+  const DAYS_MAP = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const targetDay = (dy && dm && dd) ? DAYS_MAP[new Date(dy, dm - 1, dd).getDay()] : "";
+  let classDays = [cls.day_1, cls.day_2, cls.day_3]
+    .filter(Boolean)
+    .map((d) => DAY_STANDARDIZED[String(d).trim().toLowerCase()] || String(d).trim());
+  if (!classDays.length && cls.schedule) {
+    for (const [k, v] of Object.entries(DAY_STANDARDIZED)) {
+      if (new RegExp(`\\b${k}\\b`, "i").test(cls.schedule) && !classDays.includes(v)) {
+        classDays.push(v);
+      }
+    }
+  }
+  if (classDays.length && targetDay && !classDays.includes(targetDay)) {
+    return fail(
+      res,
+      400,
+      `Tanggal ${cleanDate} adalah hari ${targetDay}, sedangkan jadwal kelas ini hari ${classDays.join(" & ")}. Silakan pilih tanggal yang sesuai jadwal kelas.`
+    );
+  }
+
   // Periksa apakah sudah ada permohonan backup aktif untuk kelas dan tanggal ini
   const [[existing]] = await pool.query(
     "SELECT * FROM tutor_substitutes WHERE class_id=? AND substitute_date=? AND status IN ('seeking', 'scheduled')",
-    [classId, date]
+    [classId, cleanDate]
   );
   if (existing) {
     return fail(res, 400, "Permintaan tutor backup untuk kelas dan tanggal ini sudah pernah diajukan");
@@ -3323,25 +3477,28 @@ app.post("/api/tutor-portal/classes/:id/request-backup", auth, can(["tutor"]), w
   let chosenTutorName = "";
   if (backupTutorId > 0) {
     const [[bt]] = await pool.query("SELECT name FROM users WHERE id=? AND role='tutor'", [backupTutorId]);
-    chosenTutorName = bt?.name || "";
+    if (!bt) return fail(res, 404, "Tutor pengganti tidak ditemukan");
+    chosenTutorName = bt.name || "";
   }
 
+  // Jika tutor pengganti dipilih langsung (backupTutorId > 0), langsung jadwalkan ('scheduled') agar muncul di jadwal tutor pengganti
+  const targetStatus = backupTutorId > 0 ? "scheduled" : "seeking";
   const notes = chosenTutorName
-    ? `Diajukan ke Tutor ${chosenTutorName} oleh pengajar, menunggu konfirmasi ACC`
+    ? `Dialihkan langsung ke Tutor ${chosenTutorName} oleh pengajar via Portal Tutor`
     : "Diajukan langsung oleh tutor via Portal Tutor (Terbuka untuk tutor cabang)";
 
   // Simpan record backup (backup_tutor_id diisi backupTutorId atau 0 agar tidak ER_BAD_NULL_ERROR jika kolom NOT NULL)
   const [r] = await pool.query(
     `INSERT INTO tutor_substitutes (class_id, branch_id, original_tutor_id, backup_tutor_id, substitute_date, reason, status, notes, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, 'seeking', ?, ?)`,
-    [classId, cls.branch_id, req.user.id, backupTutorId, date, reason, notes, req.user.id]
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [classId, cls.branch_id, req.user.id, backupTutorId, date, reason, targetStatus, notes, req.user.id]
   );
 
   res.status(201).json({
     success: true,
-    data: { id: r.insertId },
+    data: { id: r.insertId, status: targetStatus },
     message: chosenTutorName
-      ? `Permintaan tutor backup berhasil diajukan ke Tutor ${chosenTutorName}! Menunggu konfirmasi ACC.`
+      ? `Berhasil mengalihkan kelas tanggal ${date} ke Tutor ${chosenTutorName}! Jadwal backup langsung tampil di dashboard Tutor ${chosenTutorName}.`
       : "Permintaan tutor backup berhasil diajukan! Jadwal kelas kini mencari pengganti.",
   });
 }));
@@ -3374,6 +3531,9 @@ app.post("/api/tutor-portal/backup-requests/:id/cancel", auth, can(["tutor", ...
   if (!sub) return fail(res, 404, "Data permintaan backup tidak ditemukan");
   if (req.user.role === "tutor" && Number(sub.original_tutor_id) !== req.user.id) {
     return fail(res, 403, "Anda tidak berhak membatalkan permintaan ini");
+  }
+  if (sub.status === "completed") {
+    return fail(res, 400, "Jadwal backup yang sudah selesai tidak dapat dibatalkan");
   }
   await pool.query(
     "UPDATE tutor_substitutes SET status='cancelled', notes=CONCAT(COALESCE(notes,''), ' | Dibatalkan') WHERE id=?",
@@ -4371,100 +4531,102 @@ app.get("/api/stats", auth, can(STAFF), wrap(async (req, res) => {
   const [[selMonthNew]] = await pool.query(`SELECT COUNT(*) n FROM students WHERE DATE_FORMAT(COALESCE(joined_at, DATE(created_at)), '%Y-%m')=?${bWhere}`, [selectedMonth, ...bArgs]);
   const [[selMonthOut]] = await pool.query(`SELECT COUNT(*) n FROM students WHERE DATE_FORMAT(left_at, '%Y-%m')=?${bWhere}`, [selectedMonth, ...bArgs]);
 
-  res.json({ success: true, data: {
-    selectedMonth,
-    students: Number(stuRow.active || 0),
-    totalStudents: Number(stuRow.total || 0),
-    inactiveStudents: Number(stuRow.inactive || 0),
-    newStudents: Number(selMonthNew.n || 0),
-    outStudents: Number(selMonthOut.n || 0),
-    newStudentsThisMonth: Number(selMonthNew.n || 0),
-    studentsOutThisMonth: Number(selMonthOut.n || 0),
-    classes: Number(clsRow.total || 0),
-    onlineClasses: Number(clsRow.online || 0),
-    offlineClasses: Number(clsRow.offline || 0),
-    unpaidBills: Number(billRow.unpaidCount || 0),
-    verifikasiBills: Number(billRow.verifikasiCount || 0),
-    pendingRegistrations,
-    unpaidAmount: Number(billRow.unpaidAmount || 0),
-    paidBills: Number(billRow.paidCount || 0),
-    paidAmount: Number(billRow.paidAmount || 0),
-    overdueBills: Number(billRow.overdueCount || 0),
-    pendingLeaves: Number(leaveRow.pending || 0),
-    tutors: Number(tutorRow.total || 0),
-    branches: Number(branchRow.total || 0),
-    products: Number(prodRow.total || 0),
-    openComplaints: Number(openComplaints || 0),
-    attendanceRate: attRate,
-    attendanceTotal: attTotal,
-    attendanceBreakdown: attBreakdown,
-    tutorAttendanceRate: tutorAttRate,
-    tutorAttendanceTotal: tutorAttTotal,
-    tutorLateCount: Number(tutAttRow.lateCount || 0),
-    topTutors,
-    topExpenses: topExpensesRows.map((r) => ({ category: r.category, total: Number(r.total || 0), items: Number(r.items || 0) })),
-    totalExpenses: Number(expTotalRow.total || 0),
-    studentsByMonth,
-    billsByMonth,
-    studentsByBranch: studentsByBranch.map((r) => ({ ...r, count: Number(r.count || 0) })),
-    classSummary: classSummary.map((r) => ({ ...r, student_count: Number(r.student_count || 0) })),
-    branchOptions,
-    // Ekstensi #13, #14, #15, #16
-    paidStudents: {
-      total: activePaidCount,
-      totalCount: activePaidCount,
-      totalAmount: Number(monthBillRow.cashAmount || 0) + Number(monthBillRow.transferAmount || 0),
-      cashCount: activeCashPaidCount,
-      cashAmount: Number(monthBillRow.cashAmount || 0),
-      transferCount: activeTransferPaidCount,
-      transferAmount: Number(monthBillRow.transferAmount || 0),
-    },
-    unpaidStudents: {
-      count: activeUnpaidTotalCount,
-      billCount: activeUnpaidBillCount,
-      noBillCount: activeNoBillCount,
-      amount: Number(monthBillRow.unpaidMonthAmount || 0),
-    },
-    branchPaidUnpaid: branchPaidUnpaidRows.map((r) => {
-      const totStu = Number(r.total_students || 0);
-      const pCount = Number(r.paid_count || 0);
-      const cCount = Number(r.cash_count || 0);
-      const cAmt = Number(r.cash_amount || 0);
-      const tCount = Math.max(0, pCount - cCount);
-      const tAmt = Number(r.transfer_amount || 0);
-      const uCount = Math.max(0, totStu - pCount);
-      const uBillCount = Number(r.unpaid_bill_count || 0);
-      const uAmt = Number(r.unpaid_amount || 0);
-      return {
-        branch_id: r.branch_id,
-        branch_name: r.branch_name,
-        total_students: totStu,
-        paid_count: pCount,
-        paid_students: pCount,
-        total_paid: pCount,
-        cash_count: cCount,
-        paid_cash_count: cCount,
-        cash_amount: cAmt,
-        paid_cash_amount: cAmt,
-        transfer_count: tCount,
-        paid_transfer_count: tCount,
-        transfer_amount: tAmt,
-        paid_transfer_amount: tAmt,
-        unpaid_count: uCount,
-        unpaid_students: uCount,
-        unpaid_bill_count: uBillCount,
-        no_bill_count: Math.max(0, uCount - uBillCount),
-        unpaid_amount: uAmt,
-      };
-    }),
-    classTypeLevelBreakdown,
-    branchGrowth: {
-      weekly: branchWeeklyGrowth,
-      monthly: branchMonthlyGrowth,
-    },
-    marketingSources,
-    stopReasons,
-  } });
+  res.json({
+    success: true, data: {
+      selectedMonth,
+      students: Number(stuRow.active || 0),
+      totalStudents: Number(stuRow.total || 0),
+      inactiveStudents: Number(stuRow.inactive || 0),
+      newStudents: Number(selMonthNew.n || 0),
+      outStudents: Number(selMonthOut.n || 0),
+      newStudentsThisMonth: Number(selMonthNew.n || 0),
+      studentsOutThisMonth: Number(selMonthOut.n || 0),
+      classes: Number(clsRow.total || 0),
+      onlineClasses: Number(clsRow.online || 0),
+      offlineClasses: Number(clsRow.offline || 0),
+      unpaidBills: Number(billRow.unpaidCount || 0),
+      verifikasiBills: Number(billRow.verifikasiCount || 0),
+      pendingRegistrations,
+      unpaidAmount: Number(billRow.unpaidAmount || 0),
+      paidBills: Number(billRow.paidCount || 0),
+      paidAmount: Number(billRow.paidAmount || 0),
+      overdueBills: Number(billRow.overdueCount || 0),
+      pendingLeaves: Number(leaveRow.pending || 0),
+      tutors: Number(tutorRow.total || 0),
+      branches: Number(branchRow.total || 0),
+      products: Number(prodRow.total || 0),
+      openComplaints: Number(openComplaints || 0),
+      attendanceRate: attRate,
+      attendanceTotal: attTotal,
+      attendanceBreakdown: attBreakdown,
+      tutorAttendanceRate: tutorAttRate,
+      tutorAttendanceTotal: tutorAttTotal,
+      tutorLateCount: Number(tutAttRow.lateCount || 0),
+      topTutors,
+      topExpenses: topExpensesRows.map((r) => ({ category: r.category, total: Number(r.total || 0), items: Number(r.items || 0) })),
+      totalExpenses: Number(expTotalRow.total || 0),
+      studentsByMonth,
+      billsByMonth,
+      studentsByBranch: studentsByBranch.map((r) => ({ ...r, count: Number(r.count || 0) })),
+      classSummary: classSummary.map((r) => ({ ...r, student_count: Number(r.student_count || 0) })),
+      branchOptions,
+      // Ekstensi #13, #14, #15, #16
+      paidStudents: {
+        total: activePaidCount,
+        totalCount: activePaidCount,
+        totalAmount: Number(monthBillRow.cashAmount || 0) + Number(monthBillRow.transferAmount || 0),
+        cashCount: activeCashPaidCount,
+        cashAmount: Number(monthBillRow.cashAmount || 0),
+        transferCount: activeTransferPaidCount,
+        transferAmount: Number(monthBillRow.transferAmount || 0),
+      },
+      unpaidStudents: {
+        count: activeUnpaidTotalCount,
+        billCount: activeUnpaidBillCount,
+        noBillCount: activeNoBillCount,
+        amount: Number(monthBillRow.unpaidMonthAmount || 0),
+      },
+      branchPaidUnpaid: branchPaidUnpaidRows.map((r) => {
+        const totStu = Number(r.total_students || 0);
+        const pCount = Number(r.paid_count || 0);
+        const cCount = Number(r.cash_count || 0);
+        const cAmt = Number(r.cash_amount || 0);
+        const tCount = Math.max(0, pCount - cCount);
+        const tAmt = Number(r.transfer_amount || 0);
+        const uCount = Math.max(0, totStu - pCount);
+        const uBillCount = Number(r.unpaid_bill_count || 0);
+        const uAmt = Number(r.unpaid_amount || 0);
+        return {
+          branch_id: r.branch_id,
+          branch_name: r.branch_name,
+          total_students: totStu,
+          paid_count: pCount,
+          paid_students: pCount,
+          total_paid: pCount,
+          cash_count: cCount,
+          paid_cash_count: cCount,
+          cash_amount: cAmt,
+          paid_cash_amount: cAmt,
+          transfer_count: tCount,
+          paid_transfer_count: tCount,
+          transfer_amount: tAmt,
+          paid_transfer_amount: tAmt,
+          unpaid_count: uCount,
+          unpaid_students: uCount,
+          unpaid_bill_count: uBillCount,
+          no_bill_count: Math.max(0, uCount - uBillCount),
+          unpaid_amount: uAmt,
+        };
+      }),
+      classTypeLevelBreakdown,
+      branchGrowth: {
+        weekly: branchWeeklyGrowth,
+        monthly: branchMonthlyGrowth,
+      },
+      marketingSources,
+      stopReasons,
+    }
+  });
 }));
 
 // #6 Ketersediaan Jadwal Kosong Tutor Otomatis
@@ -4666,6 +4828,61 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
           substitute_date: subInfo?.substitute_date || null,
         });
       }
+    });
+  });
+
+  // Sisipkan juga jadwal Reschedule Siswa Private ke Matriks Jadwal (warna berbeda di Dashboard Admin/Owner)
+  const srWhere = ["cr.new_date >= CURDATE()", "COALESCE(cr.status,'confirmed') <> 'cancelled'"];
+  const srArgs = [];
+  if (branchId) {
+    srWhere.push("COALESCE(c.branch_id, s.branch_id) = ?");
+    srArgs.push(branchId);
+  }
+  const [upcomingReschedules] = await pool.query(
+    `SELECT cr.id, cr.student_id, cr.class_id, cr.tutor_id,
+            COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) AS reschedule_seq,
+            DATE_FORMAT(cr.new_date, '%Y-%m-%d') AS new_date,
+            cr.new_time,
+            s.name AS student_name,
+            COALESCE(c.class_type, c.name, s.class_type, 'Private') AS class_name,
+            COALESCE(c.level, s.level) AS level,
+            COALESCE(c.branch_id, s.branch_id) AS branch_id,
+            u.name AS tutor_name
+     FROM class_reschedules cr
+     LEFT JOIN students s ON s.id=cr.student_id
+     LEFT JOIN classes c ON c.id=cr.class_id
+     LEFT JOIN users u ON u.id=COALESCE(NULLIF(cr.tutor_id,0), c.tutor_id)
+     WHERE ${srWhere.join(" AND ")}
+     ORDER BY cr.new_date ASC, cr.id ASC`,
+    srArgs
+  ).catch(() => [[]]);
+
+  (upcomingReschedules || []).forEach((rs) => {
+    const dt = rs.new_date ? new Date(`${rs.new_date}T00:00:00`) : null;
+    const dayName = dt && !Number.isNaN(dt.getTime()) ? DAYS_BY_IDX[dt.getDay()] : null;
+    const bId = rs.branch_id || branchesList[0]?.id;
+    if (!dayName || !bId || !timetableMatrix[dayName]) return;
+    const startMins = parseTimeMinute(rs.new_time);
+    const matchedSlot =
+      STANDARD_SLOTS.find((sl) => startMins !== null && startMins >= sl.startMins && startMins < sl.endMins) ||
+      STANDARD_SLOTS[0];
+    if (!matchedSlot || !timetableMatrix[dayName][matchedSlot.session]) return;
+    if (!timetableMatrix[dayName][matchedSlot.session][bId]) {
+      timetableMatrix[dayName][matchedSlot.session][bId] = [];
+    }
+    timetableMatrix[dayName][matchedSlot.session][bId].push({
+      is_student_reschedule: true,
+      reschedule_id: rs.id,
+      reschedule_seq: Number(rs.reschedule_seq || 1),
+      reschedule_date: rs.new_date,
+      reschedule_time: rs.new_time,
+      student_name: rs.student_name || "Siswa Private",
+      tutor_id: rs.tutor_id,
+      tutor_name: rs.tutor_name || "-",
+      class_id: rs.class_id,
+      class_name: rs.class_name,
+      level: rs.level,
+      student_count: 1,
     });
   });
 
@@ -5164,7 +5381,7 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
         try {
           const parsed = typeof r.audio_items === "string" ? JSON.parse(r.audio_items) : r.audio_items;
           if (Array.isArray(parsed)) items = parsed.filter((x) => x && x.audio_url);
-        } catch {}
+        } catch { }
         if (!items.length && r.audio_url) {
           items = [{ id: `legacy-${r.id}`, title: r.title || "Audio 1", chapter: "", meeting: "", audio_url: r.audio_url }];
         }
@@ -5278,7 +5495,7 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
       const rawItems = req.body.audio_items;
       if (Array.isArray(rawItems)) items = rawItems;
       else if (typeof rawItems === "string" && rawItems.trim()) {
-        try { const p = JSON.parse(rawItems); if (Array.isArray(p)) items = p; } catch {}
+        try { const p = JSON.parse(rawItems); if (Array.isArray(p)) items = p; } catch { }
       }
       items = items
         .map((it, idx) => ({
@@ -5386,7 +5603,7 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
         const rawItems = req.body.audio_items;
         if (Array.isArray(rawItems)) items = rawItems;
         else if (typeof rawItems === "string" && rawItems.trim()) {
-          try { const p = JSON.parse(rawItems); if (Array.isArray(p)) items = p; } catch {}
+          try { const p = JSON.parse(rawItems); if (Array.isArray(p)) items = p; } catch { }
         }
         items = items
           .map((it, idx) => ({
@@ -5453,7 +5670,23 @@ async function ensureSchema() {
   await pool.query("CREATE TABLE IF NOT EXISTS reward_claims(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,reward_type VARCHAR(40) DEFAULT 'free_spp_20x100',notes VARCHAR(255) NULL,claimed_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS audio_materials(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,level TEXT NULL,module_name VARCHAR(120) NULL,audio_url VARCHAR(255) NOT NULL,audio_items LONGTEXT NULL,description TEXT NULL,branch_id INT NULL,created_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS lesson_materials(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,category VARCHAR(60) NOT NULL DEFAULT 'Lesson Plan',level VARCHAR(60) NULL,file_url VARCHAR(255) NOT NULL,file_type VARCHAR(20) NOT NULL DEFAULT 'pdf',description TEXT NULL,branch_id INT NULL,created_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
-  await pool.query("CREATE TABLE IF NOT EXISTS class_reschedules(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,user_id INT NOT NULL,class_id INT NOT NULL,tutor_id INT NOT NULL,month VARCHAR(7) NOT NULL,original_date DATE NULL,original_time VARCHAR(20) NULL,new_date DATE NOT NULL,new_time VARCHAR(20) NOT NULL,reason TEXT NULL,status VARCHAR(20) DEFAULT 'confirmed',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+  await pool.query("CREATE TABLE IF NOT EXISTS class_reschedules(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,user_id INT NOT NULL,class_id INT NOT NULL,tutor_id INT NOT NULL,month VARCHAR(7) NOT NULL,original_date DATE NULL,original_time VARCHAR(20) NULL,new_date DATE NOT NULL,new_time VARCHAR(20) NOT NULL,reason TEXT NULL,status VARCHAR(20) DEFAULT 'confirmed',reschedule_seq INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+  await ensureCol("class_reschedules", "reschedule_seq", "INT NULL").catch(() => { });
+  try {
+    const [nullSeqRows] = await pool.query("SELECT id, student_id, user_id FROM class_reschedules WHERE reschedule_seq IS NULL ORDER BY id ASC");
+    if (nullSeqRows.length) {
+      const seqCounter = new Map();
+      const [allRows] = await pool.query("SELECT id, student_id, user_id, reschedule_seq FROM class_reschedules WHERE COALESCE(status,'confirmed')<>'cancelled' ORDER BY created_at ASC, id ASC");
+      for (const r of allRows) {
+        const key = r.student_id ? `s:${r.student_id}` : `u:${r.user_id}`;
+        const next = (seqCounter.get(key) || 0) + 1;
+        seqCounter.set(key, next);
+        if (r.reschedule_seq == null) {
+          await pool.query("UPDATE class_reschedules SET reschedule_seq=? WHERE id=?", [next, r.id]);
+        }
+      }
+    }
+  } catch { }
   await pool.query("CREATE TABLE IF NOT EXISTS video_projects(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,class_id INT NULL,branch_id INT NULL,user_id INT NULL,month VARCHAR(7) NOT NULL,title VARCHAR(150) NOT NULL,video_url VARCHAR(255) NOT NULL,description TEXT NULL,score INT NULL,feedback VARCHAR(255) NULL,status VARCHAR(20) DEFAULT 'submitted',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS referrals(id INT AUTO_INCREMENT PRIMARY KEY,referrer_user_id INT NULL,referrer_name VARCHAR(100) NOT NULL,referred_student_name VARCHAR(100) NOT NULL,referred_phone VARCHAR(30) NULL,branch_id INT NULL,commission_amount DECIMAL(12,2) DEFAULT 50000,status VARCHAR(20) DEFAULT 'pending',applied_bill_id INT NULL,notes VARCHAR(255) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS product_orders(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,buyer_name VARCHAR(100) NOT NULL,buyer_phone VARCHAR(30) NULL,branch_id INT NULL,product_id INT NOT NULL,qty INT NOT NULL DEFAULT 1,unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,total_price DECIMAL(12,2) NOT NULL DEFAULT 0,payment_proof VARCHAR(255) NULL,status VARCHAR(20) DEFAULT 'pending',notes VARCHAR(255) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
@@ -5461,7 +5694,12 @@ async function ensureSchema() {
   await pool.query("CREATE TABLE IF NOT EXISTS payroll_payments(id INT AUTO_INCREMENT PRIMARY KEY,tutor_id INT NOT NULL,month VARCHAR(7) NOT NULL,branch_id INT NULL,sessions_count INT DEFAULT 0,ontime_count INT DEFAULT 0,late_count INT DEFAULT 0,base_pay DECIMAL(12,2) DEFAULT 0,transport_pay DECIMAL(12,2) DEFAULT 0,penalty_amount DECIMAL(12,2) DEFAULT 0,bonus_amount DECIMAL(12,2) DEFAULT 0,total_amount DECIMAL(12,2) DEFAULT 0,status VARCHAR(20) DEFAULT 'paid',paid_at DATE NULL,notes VARCHAR(255) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS class_activity_photos (id INT AUTO_INCREMENT PRIMARY KEY, class_id INT NOT NULL, branch_id INT NULL, tutor_id INT NOT NULL, session_date DATE NOT NULL, session_time VARCHAR(30) NULL, photo_url VARCHAR(255) NOT NULL, attendance_summary VARCHAR(150) NULL, material VARCHAR(255) NULL, homework VARCHAR(255) NULL, notes TEXT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS tutor_substitutes (id INT AUTO_INCREMENT PRIMARY KEY, class_id INT NOT NULL, branch_id INT NULL, original_tutor_id INT NOT NULL, backup_tutor_id INT NULL, substitute_date DATE NOT NULL, reason VARCHAR(255) NULL, status VARCHAR(20) DEFAULT 'scheduled', notes TEXT NULL, created_by INT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
-  try { await pool.query("ALTER TABLE tutor_substitutes MODIFY backup_tutor_id INT NULL DEFAULT NULL"); } catch {}
+  try { await pool.query("ALTER TABLE tutor_substitutes MODIFY backup_tutor_id INT NULL DEFAULT NULL"); } catch { }
+  try {
+    await pool.query(
+      "UPDATE tutor_substitutes SET status='scheduled', notes=CONCAT(COALESCE(notes,''), ' | Auto-sinkron ke jadwal tutor pengganti') WHERE status='seeking' AND backup_tutor_id > 0"
+    );
+  } catch { }
   await pool.query("CREATE TABLE IF NOT EXISTS roadmap_templates (id INT AUTO_INCREMENT PRIMARY KEY, level VARCHAR(80) NOT NULL DEFAULT 'DEFAULT', meeting_number INT NOT NULL, topic VARCHAR(200) NOT NULL, updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uniq_level_meeting (level, meeting_number))");
   await pool.query("CREATE TABLE IF NOT EXISTS student_journey_scores (id INT AUTO_INCREMENT PRIMARY KEY, student_id INT NOT NULL, meeting_number INT NOT NULL, topic_override VARCHAR(200) NULL, speaking INT NULL, listening INT NULL, writing INT NULL, reading INT NULL, notes VARCHAR(255) NULL, updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uniq_stu_meeting (student_id, meeting_number))");
   await pool.query("CREATE TABLE IF NOT EXISTS monthly_eval_templates (id INT AUTO_INCREMENT PRIMARY KEY, class_id INT NOT NULL DEFAULT 0, month VARCHAR(7) NOT NULL DEFAULT 'DEFAULT', title VARCHAR(150) NULL, structure_json LONGTEXT NOT NULL, updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uniq_class_month (class_id, month))");
@@ -5477,7 +5715,7 @@ async function ensureSchema() {
     updated_by INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  )`).catch(() => {});
+  )`).catch(() => { });
 
   const [[tplCnt]] = await pool.query("SELECT COUNT(*) n FROM roadmap_templates WHERE level='DEFAULT'");
   if (!Number(tplCnt?.n || 0)) {
@@ -5505,7 +5743,7 @@ async function ensureSchema() {
       await pool.query(
         "INSERT INTO academic_calendar_events(title, category, start_date, end_date, description) VALUES(?,?,?,?,?)",
         [ev.title, ev.category, ev.start_date, ev.end_date, ev.description]
-      ).catch(() => {});
+      ).catch(() => { });
     }
   }
 
@@ -5564,7 +5802,7 @@ async function ensureSchema() {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       UNIQUE KEY uniq_student_month (student_id, effective_month)
     )`
-  ).catch(() => {});
+  ).catch(() => { });
 
   await ensureCol("bills", "month", "VARCHAR(7) NULL");
   await ensureCol("bills", "discount", "DECIMAL(12,2) DEFAULT 0");
@@ -5582,17 +5820,17 @@ async function ensureSchema() {
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  )`).catch(() => {});
+  )`).catch(() => { });
 
   try {
-    await pool.query("DELETE FROM bank_accounts WHERE bank_name IN ('BCA', 'Mandiri') AND account_number IN ('1234-567-890', '130-00-9876543-2')").catch(() => {});
+    await pool.query("DELETE FROM bank_accounts WHERE bank_name IN ('BCA', 'Mandiri') AND account_number IN ('1234-567-890', '130-00-9876543-2')").catch(() => { });
     const [[bCount]] = await pool.query("SELECT COUNT(*) n FROM bank_accounts");
     if (!bCount || !bCount.n) {
       await pool.query(
         "INSERT INTO bank_accounts(bank_name, account_number, account_holder, company_name, is_active) VALUES ('BSI', '7239458167', 'PT. Adls Solusi Indonesia', 'PT. Adls Solusi Indonesia', 1)"
       );
     }
-  } catch {}
+  } catch { }
 
   await ensureCol("leaves", "user_id", "INT NULL");
   await ensureCol("leaves", "approval_notes", "TEXT NULL");
@@ -5614,11 +5852,11 @@ async function ensureSchema() {
   await ensureCol("product_orders", "transaction_date", "DATETIME NULL");
 
   // Izinkan learning_reports.material NULL agar Admin Cabang dapat menyiapkan slot kolom nilai kosong untuk tutor (#8)
-  await pool.query("ALTER TABLE learning_reports MODIFY COLUMN material VARCHAR(255) NULL").catch(() => {});
-  await pool.query("ALTER TABLE classes MODIFY COLUMN level VARCHAR(60) NULL").catch(() => {});
-  await pool.query("ALTER TABLE students MODIFY COLUMN level VARCHAR(60) NULL").catch(() => {});
-  await pool.query("ALTER TABLE audio_materials MODIFY COLUMN level TEXT NULL").catch(() => {});
-  await ensureCol("audio_materials", "audio_items", "LONGTEXT NULL").catch(() => {});
+  await pool.query("ALTER TABLE learning_reports MODIFY COLUMN material VARCHAR(255) NULL").catch(() => { });
+  await pool.query("ALTER TABLE classes MODIFY COLUMN level VARCHAR(60) NULL").catch(() => { });
+  await pool.query("ALTER TABLE students MODIFY COLUMN level VARCHAR(60) NULL").catch(() => { });
+  await pool.query("ALTER TABLE audio_materials MODIFY COLUMN level TEXT NULL").catch(() => { });
+  await ensureCol("audio_materials", "audio_items", "LONGTEXT NULL").catch(() => { });
 
   // Seed default categories + sinkronisasi kategori dari produk yang sudah ada
   await pool.query("INSERT IGNORE INTO product_categories(name) VALUES('Buku'),('Merchandise'),('Perlengkapan Belajar')");
@@ -5635,7 +5873,7 @@ async function ensureSchema() {
         await pool.query("UPDATE classes SET schedule=? WHERE id=?", [synced, row.id]);
       }
     }
-  } catch {}
+  } catch { }
 
   // Employee Attendance (Absensi Karyawan) tables & default shift settings
   await pool.query(`CREATE TABLE IF NOT EXISTS employee_attendance_settings (
@@ -5647,16 +5885,16 @@ async function ensureSchema() {
     is_active TINYINT(1) DEFAULT 1,
     updated_by INT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  )`).catch(() => {});
+  )`).catch(() => { });
 
   await pool.query(`INSERT IGNORE INTO employee_attendance_settings (role, work_start, work_end, late_tolerance_minutes) VALUES
     ('default', '08:50', '17:30', 15),
     ('admin_pusat', '08:50', '17:30', 15),
     ('admin_cabang', '08:50', '17:30', 15),
-    ('tutor', '08:50', '17:30', 15)`).catch(() => {});
+    ('tutor', '08:50', '17:30', 15)`).catch(() => { });
 
   // Migrate existing settings from old default 08:00 - 17:00 to 08:50 - 17:30
-  await pool.query("UPDATE employee_attendance_settings SET work_start='08:50', work_end='17:30' WHERE work_start='08:00' AND work_end='17:00'").catch(() => {});
+  await pool.query("UPDATE employee_attendance_settings SET work_start='08:50', work_end='17:30' WHERE work_start='08:00' AND work_end='17:00'").catch(() => { });
 
   await pool.query(`CREATE TABLE IF NOT EXISTS employee_attendance (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -5685,7 +5923,7 @@ async function ensureSchema() {
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uniq_emp_user_date (user_id, date)
-  )`).catch(() => {});
+  )`).catch(() => { });
 
   const [[pr]] = await pool.query("SELECT COUNT(*) n FROM payroll_rules");
   if (!pr.n) await pool.query("INSERT INTO payroll_rules(base_rate,transport_allowance,late_penalty,ontime_bonus) VALUES(100000,15000,10000,150000)");

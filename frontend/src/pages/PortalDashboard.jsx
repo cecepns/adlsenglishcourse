@@ -1094,8 +1094,8 @@ export default function PortalDashboard() {
                             <CalendarClock size={13} /> Atur Jadwal Baru
                           </button>
                         </div>
-                        <p className="mt-1 text-[11px] text-sky-700">
-                          Jatah maks 2x/bulan (karyawan maks 6x/3 bln). Sistem otomatis mengecek ketersediaan jam kosong tutor.
+                        <p className="mt-1 text-[11px] text-sky-700 leading-relaxed">
+                          Setiap <b>12x pertemuan</b> punya jatah <b>6x reschedule</b> dalam durasi <b>3 bulan</b> (tidak dipakai = <b>hangus</b>). Sistem otomatis mengecek jam kosong tutor.
                         </p>
                       </div>
                     )}
@@ -1151,6 +1151,48 @@ export default function PortalDashboard() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Riwayat & Jadwal Reschedule Private (Warna Beda Rose + Reschedule ke-berapa) */}
+        {Array.isArray(data?.recentReschedules) && data.recentReschedules.length > 0 && (
+          <div className="mt-4 border-t border-slate-200 pt-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-rose-800">
+                <CalendarClock size={15} className="text-rose-600" />
+                <span>Jadwal Reschedule Private Aktif ({data.recentReschedules.length})</span>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Putih = jadwal normal · <span className="font-bold text-rose-700">Merah muda = jadwal hasil reschedule</span>
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {data.recentReschedules.map((rs) => (
+                <div
+                  key={rs.id}
+                  className="rounded-xl border-2 border-rose-300 bg-rose-50/80 p-3 text-xs shadow-2xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-black text-white">
+                      Reschedule ke-{rs.reschedule_seq || 1} / 6
+                    </span>
+                    <span className="font-bold text-rose-800">{rs.new_date}</span>
+                  </div>
+                  <div className="font-extrabold text-slate-900">
+                    {rs.student_name || "Siswa Private"} · {rs.class_name || "Private"}
+                  </div>
+                  <div className="text-[11px] font-semibold text-rose-800">
+                    Jam Pengganti: {rs.new_time}
+                  </div>
+                  {rs.original_date && (
+                    <div className="text-[10px] text-slate-500">Dari jadwal asal: {rs.original_date}</div>
+                  )}
+                  {rs.reason && (
+                    <div className="text-[10px] italic text-slate-600">Alasan: {rs.reason}</div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -1254,25 +1296,24 @@ export default function PortalDashboard() {
             ) : (
               <>
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs text-sky-900">
-                  <div className="font-bold">Ketentuan Reschedule Private ADLS:</div>
+                  <div className="font-bold">Ketentuan Reschedule Kelas Private ADLS:</div>
                   <ul className="mt-1 list-inside list-disc space-y-0.5 text-sky-800">
-                    <li>Maksimal 2x reschedule dalam 1 bulan (jika tidak dipakai di bulan tsb, jatah hangus).</li>
-                    {user.role === "siswa" && (
-                      <li>Khusus Kelas Karyawan: Kuota maksimal 6x reschedule dalam 3 bulan.</li>
-                    )}
+                    <li>Setiap <b>12x pertemuan</b> mendapat jatah maksimal <b>6x reschedule</b> dalam durasi <b>3 bulan</b>.</li>
+                    <li>Apabila jatah reschedule tidak digunakan dalam periode 3 bulan tersebut, sisa jatah otomatis <b>hangus</b> (tidak diakumulasi).</li>
+                    <li>Jadwal pengganti yang dipilih akan otomatis tampil di dashboard Tutor &amp; ditandai khusus di Absensi.</li>
                     <li>Sistem otomatis menolak bila jam bentrok dengan jadwal tutor yang lain.</li>
                   </ul>
                   {rescheduleQuota && (
                     <div className="mt-2.5 flex flex-wrap gap-2 border-t border-sky-200/80 pt-2 font-bold text-slate-800">
                       <span className="rounded bg-white px-2 py-0.5 shadow-xs">
-                        Terpakai Bulan Ini: {rescheduleQuota.monthUsed ?? rescheduleQuota.usedCount ?? 0} / {rescheduleQuota.monthMax ?? rescheduleQuota.maxLimit ?? (user.role === "siswa" ? 6 : 2)} kali
+                        Terpakai (3 Bulan): {rescheduleQuota.usedCount ?? 0} / {rescheduleQuota.maxLimit ?? 6} kali
                       </span>
-                      <span className="rounded bg-white px-2 py-0.5 shadow-xs">
-                        Sisa Kuota: {rescheduleQuota.monthRemaining ?? rescheduleQuota.remaining ?? 0} kali
+                      <span className="rounded bg-white px-2 py-0.5 shadow-xs text-brand-dark">
+                        Sisa Jatah: {rescheduleQuota.remaining ?? 0} kali
                       </span>
-                      {(rescheduleQuota.isEmployee || user.role === "siswa") && (
-                        <span className="rounded bg-white px-2 py-0.5 shadow-xs">
-                          Kuota 3 Bulan: {rescheduleQuota.threeMonthRemaining ?? rescheduleQuota.remaining ?? 0} / {rescheduleQuota.threeMonthMax ?? rescheduleQuota.maxLimit ?? 6} kali
+                      {rescheduleQuota.periodLabel && (
+                        <span className="rounded bg-white px-2 py-0.5 shadow-xs text-slate-600">
+                          {rescheduleQuota.periodLabel}
                         </span>
                       )}
                     </div>

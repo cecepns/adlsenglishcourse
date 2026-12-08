@@ -711,6 +711,20 @@ export default function ResourcePage({ resource: cfg }) {
         </div>
       </div>
 
+      {isAttendancePage && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-2xs">
+          <span className="font-bold text-slate-600">Keterangan Warna Absensi:</span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <span className="h-3.5 w-3.5 rounded border border-slate-300 bg-white" />
+            Kelas Reguler / Sesuai Jadwal
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-bold text-rose-800">
+            <span className="h-3.5 w-3.5 rounded border-l-4 border-l-rose-500 border border-rose-300 bg-rose-50" />
+            Kelas Reschedule Private (Reschedule ke-X / 6)
+          </span>
+        </div>
+      )}
+
       <div className="card overflow-hidden">
         <DataTable
           columns={columns}
@@ -804,6 +818,9 @@ export default function ResourcePage({ resource: cfg }) {
               ? (r) => {
                   const isKaryawan = /karyawan/i.test(r.level || "") || /karyawan/i.test(r.class_name || "") || /karyawan/i.test(r.resolved_class_type || "");
                   const total = Number(r.total_hadir || 0) + Number(r.total_tidak_hadir || 0);
+                  if (r.is_reschedule) {
+                    return "!bg-rose-50/90 !border-l-4 !border-l-rose-500";
+                  }
                   if (isKaryawan && total >= 10) {
                     return "!bg-red-50 !border-l-4 !border-l-red-600";
                   }
@@ -960,8 +977,13 @@ export default function ResourcePage({ resource: cfg }) {
         {rescheduleModal && (
           <form onSubmit={submitReschedule} className="space-y-3.5">
             {rescheduleQuota && (
-              <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-xs text-sky-900">
-                Sisa kuota reschedule Anda: <b>{rescheduleQuota.remaining} dari {rescheduleQuota.maxLimit}x</b> ({rescheduleQuota.periodLabel}).
+              <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-xs text-sky-900 space-y-1">
+                <div>
+                  Sisa kuota reschedule Anda: <b>{rescheduleQuota.remaining} dari {rescheduleQuota.maxLimit}x</b> ({rescheduleQuota.periodLabel}).
+                </div>
+                <div className="text-[11px] text-sky-800">
+                  Ketentuan Private: Setiap <b>12x pertemuan</b> mendapat jatah <b>6x reschedule</b> dalam durasi <b>3 bulan</b>. Jika tidak dipakai hingga periode berakhir, sisa jatah <b>hangus</b>.
+                </div>
               </div>
             )}
 

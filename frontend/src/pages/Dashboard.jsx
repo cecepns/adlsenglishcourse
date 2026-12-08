@@ -1148,7 +1148,30 @@ export default function Dashboard() {
                                 {busyItems.length > 0 ? (
                                   <div className="space-y-1.5">
                                     {busyItems.map((bi, biIdx) =>
-                                      bi.needs_backup ? (
+                                      bi.is_student_reschedule ? (
+                                        <div
+                                          key={`rs-${bi.reschedule_id || biIdx}`}
+                                          className="rounded-lg border-2 border-rose-300 bg-rose-50/95 p-2 text-left shadow-2xs"
+                                        >
+                                          <div className="flex items-center justify-between gap-1 mb-0.5">
+                                            <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white uppercase tracking-wider">
+                                              Reschedule ke-{bi.reschedule_seq || 1}/6
+                                            </span>
+                                            <span className="text-[10px] font-bold text-rose-800 truncate">
+                                              {bi.reschedule_date}
+                                            </span>
+                                          </div>
+                                          <div className="text-[11px] font-extrabold text-rose-950 truncate">
+                                            {bi.student_name}
+                                          </div>
+                                          <div className="text-[10px] font-semibold text-rose-800 truncate">
+                                            {bi.class_name} · Tutor {bi.tutor_name}
+                                          </div>
+                                          <div className="mt-0.5 text-[10px] font-bold text-rose-700">
+                                            Jam: {bi.reschedule_time || "-"}
+                                          </div>
+                                        </div>
+                                      ) : bi.needs_backup ? (
                                         <div
                                           key={biIdx}
                                           className="rounded-lg border-2 border-red-500 bg-red-100/95 text-red-950 p-2 text-left shadow-md block animate-pulse ring-2 ring-red-400 transition"
