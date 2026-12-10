@@ -11,6 +11,11 @@ export const API_ENDPOINTS = {
   PORTAL_RESCHEDULE_QUOTA: "/portal/reschedule-quota",
   PORTAL_RESCHEDULE: "/portal/reschedule",
   PORTAL_RESCHEDULES: "/portal/reschedules",
+  RESCHEDULES: "/reschedules",
+  RESCHEDULE_DECISION: (id) => `/reschedules/${id}/decision`,
+  RESCHEDULE_CANCEL: (id) => `/reschedules/${id}/cancel`,
+  OWNER_RESCHEDULE_STUDENTS: "/owner/reschedule-students",
+  OWNER_RESET_STUDENT_RESCHEDULE: "/owner/reschedules/reset-student",
   STUDENTS_DATABASE: "/students-database",
   TUTORS_AVAILABILITY: "/tutors/availability",
   TUTOR_PORTAL: {

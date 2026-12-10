@@ -237,21 +237,26 @@ export default function PortalDashboard() {
     }
     setSubmittingReschedule(true);
     try {
-      await request(
-        () =>
-          api.post(API_ENDPOINTS.PORTAL_RESCHEDULE, {
-            student_id: rescheduleModal.id,
-            class_id: rescheduleModal.class_id || 0,
-            tutor_id: rescheduleModal.tutor_id || 0,
-            new_date: rescheduleForm.reschedule_date,
-            reschedule_date: rescheduleForm.reschedule_date,
-            new_day: rescheduleForm.new_day,
-            new_time_start: rescheduleForm.new_time_start,
-            new_time_end: rescheduleForm.new_time_end,
-            new_time: `${rescheduleForm.new_time_start} - ${rescheduleForm.new_time_end}`,
-            reason: rescheduleForm.reason,
-          }),
-        { success: getClosingGreeting(user.role, "Sesi kelas private berhasil di-reschedule!") }
+      const resp = await request(() =>
+        api.post(API_ENDPOINTS.PORTAL_RESCHEDULE, {
+          student_id: rescheduleModal.id,
+          class_id: rescheduleModal.class_id || 0,
+          tutor_id: rescheduleModal.tutor_id || 0,
+          new_date: rescheduleForm.reschedule_date,
+          reschedule_date: rescheduleForm.reschedule_date,
+          new_day: rescheduleForm.new_day,
+          new_time_start: rescheduleForm.new_time_start,
+          new_time_end: rescheduleForm.new_time_end,
+          new_time: `${rescheduleForm.new_time_start} - ${rescheduleForm.new_time_end}`,
+          reason: rescheduleForm.reason,
+        })
+      );
+      toast.success(
+        resp?.message ||
+          getClosingGreeting(
+            user.role,
+            "Pengajuan reschedule dikirim! Menunggu ACC Admin Cabang / Admin Pusat / Owner."
+          )
       );
       setRescheduleModal(null);
       load();
@@ -1167,31 +1172,58 @@ export default function PortalDashboard() {
               </span>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {data.recentReschedules.map((rs) => (
-                <div
-                  key={rs.id}
-                  className="rounded-xl border-2 border-rose-300 bg-rose-50/80 p-3 text-xs shadow-2xs space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-black text-white">
-                      Reschedule ke-{rs.reschedule_seq || 1} / 6
-                    </span>
-                    <span className="font-bold text-rose-800">{rs.new_date}</span>
+              {data.recentReschedules.map((rs) => {
+                const st = String(rs.status || "confirmed").toLowerCase();
+                const isPending = st === "pending";
+                const isRejected = st === "rejected";
+                return (
+                  <div
+                    key={rs.id}
+                    className={`rounded-xl border-2 p-3 text-xs shadow-2xs space-y-1 ${
+                      isPending
+                        ? "border-amber-300 bg-amber-50/80"
+                        : isRejected
+                        ? "border-slate-300 bg-slate-100/80"
+                        : "border-rose-300 bg-rose-50/80"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black text-white ${
+                        isPending ? "bg-amber-600" : isRejected ? "bg-slate-500" : "bg-rose-600"
+                      }`}>
+                        Reschedule ke-{rs.reschedule_seq || 1} / 6
+                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isPending
+                          ? "bg-amber-100 text-amber-800"
+                          : isRejected
+                          ? "bg-red-100 text-red-700"
+                          : "bg-emerald-100 text-emerald-700"
+                      }`}>
+                        {isPending ? "Menunggu ACC" : isRejected ? "Ditolak" : "Disetujui"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="font-extrabold text-slate-900">
+                        {rs.student_name || "Siswa Private"} · {rs.class_name || "Private"}
+                      </span>
+                      <span className="font-bold text-rose-800">{rs.new_date}</span>
+                    </div>
+                    <div className="text-[11px] font-semibold text-rose-800">
+                      Jam Pengganti: {rs.new_time}
+                    </div>
+                    {rs.original_date && (
+                      <div className="text-[10px] text-slate-500">Dari jadwal asal: {rs.original_date}</div>
+                    )}
+                    {rs.reason && (
+                      <div className="text-[10px] italic text-slate-600">Alasan: {rs.reason}</div>
+                    )}
+                    {rs.approval_notes && (
+                      <div className="text-[10px] font-semibold text-slate-700">Catatan Admin: {rs.approval_notes}</div>
+                    )}
                   </div>
-                  <div className="font-extrabold text-slate-900">
-                    {rs.student_name || "Siswa Private"} · {rs.class_name || "Private"}
-                  </div>
-                  <div className="text-[11px] font-semibold text-rose-800">
-                    Jam Pengganti: {rs.new_time}
-                  </div>
-                  {rs.original_date && (
-                    <div className="text-[10px] text-slate-500">Dari jadwal asal: {rs.original_date}</div>
-                  )}
-                  {rs.reason && (
-                    <div className="text-[10px] italic text-slate-600">Alasan: {rs.reason}</div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1300,7 +1332,7 @@ export default function PortalDashboard() {
                   <ul className="mt-1 list-inside list-disc space-y-0.5 text-sky-800">
                     <li>Setiap <b>12x pertemuan</b> mendapat jatah maksimal <b>6x reschedule</b> dalam durasi <b>3 bulan</b>.</li>
                     <li>Apabila jatah reschedule tidak digunakan dalam periode 3 bulan tersebut, sisa jatah otomatis <b>hangus</b> (tidak diakumulasi).</li>
-                    <li>Jadwal pengganti yang dipilih akan otomatis tampil di dashboard Tutor &amp; ditandai khusus di Absensi.</li>
+                    <li>Pengajuan reschedule wajib di-<b>ACC Admin Cabang / Admin Pusat / Owner</b> terlebih dahulu sebelum masuk ke jadwal Tutor.</li>
                     <li>Sistem otomatis menolak bila jam bentrok dengan jadwal tutor yang lain.</li>
                   </ul>
                   {rescheduleQuota && (

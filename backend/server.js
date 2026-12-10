@@ -79,7 +79,7 @@ const RESOURCES = {
   students: { fields: ["name", "parent_name", "parent_phone", "class_id", "class_type", "level", "pricelist", "branch_id", "user_id", "parent_user_id", "joined_at", "left_at", "status", "course_completed", "completed_at", "certificate_delivery", "certificate_url", "certificate_code", "nickname", "gender", "birth_place", "birth_date", "school_origin", "school_grade", "religion", "siblings_count", "child_number", "housing_complex", "address", "student_wa", "parent_father_name", "parent_father_job", "parent_mother_name", "parent_mother_job", "parent_religion", "parent_education", "parent_wa", "marketing_source", "reason_choosing", "stop_reason", "tshirt_size", "registration_fee_status"], search: ["t.name", "t.parent_name", "b.name", "c.name", "t.class_type", "t.level", "t.nickname", "t.housing_complex"], select: "t.*, b.name AS branch_name, COALESCE(c.class_type, c.name) AS class_name, c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, su.name AS student_account_name, pu.name AS parent_account_name", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN users su ON su.id=t.user_id LEFT JOIN users pu ON pu.id=t.parent_user_id", scoped: true, tutorClassStudentScoped: true, r: [...STAFF, "tutor"], c: STAFF, u: STAFF },
   products: { fields: ["name", "category", "age_group", "price", "stock", "image", "description"], search: ["t.name", "t.category", "t.age_group"], select: "t.*", join: "", r: ALL, c: STAFF, u: STAFF },
   bills: { fields: ["student_id", "title", "month", "amount", "discount", "due_date", "status", "payment_method", "proof", "paid_at", "notes", "branch_id", "is_cash"], search: ["t.title", "t.month", "s.name", "b.name"], select: "t.*, s.name AS student_name, s.parent_phone, b.name AS branch_name", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkScoped: true, r: ALL, c: STAFF, u: STAFF },
-  attendance: { fields: ["student_id", "class_id", "date", "status", "branch_id"], search: ["t.status", "s.name", "c.name", "b.name"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS level, b.name AS branch_name, (SELECT COUNT(*) FROM attendance a_h WHERE a_h.student_id=t.student_id AND a_h.status='hadir') AS total_hadir, (SELECT COUNT(*) FROM attendance a_th WHERE a_th.student_id=t.student_id AND a_th.status IN ('izin', 'sakit', 'alpha')) AS total_tidak_hadir, COALESCE(c.class_type, c.name, s.class_type) AS resolved_class_type, (SELECT cr.id FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS is_reschedule, (SELECT COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_seq, (SELECT cr.new_time FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_new_time, (SELECT DATE_FORMAT(cr.original_date, '%Y-%m-%d') FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_original_date, (SELECT cr.reason FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed')<>'cancelled' ORDER BY cr.id DESC LIMIT 1) AS reschedule_reason", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkScoped: true, tutorClassScoped: true, r: ALL, c: [...STAFF, "tutor"], u: STAFF },
+  attendance: { fields: ["student_id", "class_id", "date", "status", "branch_id"], search: ["t.status", "s.name", "c.name", "b.name"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS level, b.name AS branch_name, (SELECT COUNT(*) FROM attendance a_h WHERE a_h.student_id=t.student_id AND a_h.status='hadir') AS total_hadir, (SELECT COUNT(*) FROM attendance a_th WHERE a_th.student_id=t.student_id AND a_th.status IN ('izin', 'sakit', 'alpha')) AS total_tidak_hadir, COALESCE(c.class_type, c.name, s.class_type) AS resolved_class_type, (SELECT cr.id FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved') ORDER BY cr.id DESC LIMIT 1) AS is_reschedule, (SELECT COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed') IN ('confirmed','approved') AND cr2.id<=cr.id)) FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved') ORDER BY cr.id DESC LIMIT 1) AS reschedule_seq, (SELECT cr.new_time FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved') ORDER BY cr.id DESC LIMIT 1) AS reschedule_new_time, (SELECT DATE_FORMAT(cr.original_date, '%Y-%m-%d') FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved') ORDER BY cr.id DESC LIMIT 1) AS reschedule_original_date, (SELECT cr.reason FROM class_reschedules cr WHERE cr.student_id=t.student_id AND cr.new_date=t.date AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved') ORDER BY cr.id DESC LIMIT 1) AS reschedule_reason", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkScoped: true, tutorClassScoped: true, r: ALL, c: [...STAFF, "tutor"], u: STAFF },
   tutor_attendance: { fields: ["tutor_id", "class_id", "branch_id", "date", "check_in", "late_minutes", "status", "notes"], search: ["u.name", "c.name", "b.name", "t.status", "t.notes"], select: "t.*, u.name AS tutor_name, COALESCE(c.class_type, c.name) AS class_name, b.name AS branch_name", join: "LEFT JOIN users u ON u.id=t.tutor_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, tutorScoped: true, r: [...STAFF, "tutor"], c: [...STAFF, "tutor"], u: STAFF },
   expenses: { fields: ["title", "category", "amount", "expense_date", "branch_id", "notes"], search: ["t.title", "t.category", "b.name", "t.notes"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, r: STAFF, c: STAFF, u: STAFF },
   learning_reports: { fields: ["student_id", "class_id", "tutor_id", "branch_id", "report_month", "report_date", "material", "homework", "formative_score", "summative_score", "speaking_score", "notes"], search: ["s.name", "c.name", "u.name", "t.material", "t.homework", "t.report_month"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, COALESCE(c.level, s.level) AS class_level, c.schedule, c.day_1, c.day_2, c.day_3, c.time_start, c.time_end, u.name AS tutor_name, b.name AS branch_name, COALESCE((SELECT cap.photo_url FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.photo_url FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_photo_url, COALESCE((SELECT cap.session_time FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.session_time FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_session_time, COALESCE((SELECT cap.attendance_summary FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.attendance_summary FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_attendance_summary, COALESCE((SELECT cap.notes FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND cap.session_date=t.report_date ORDER BY cap.id DESC LIMIT 1), (SELECT cap.notes FROM class_activity_photos cap WHERE cap.class_id=t.class_id AND DATE_FORMAT(cap.session_date,'%Y-%m')=t.report_month ORDER BY cap.session_date DESC, cap.id DESC LIMIT 1)) AS activity_notes", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN users u ON u.id=t.tutor_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, tutorAutoId: true, tutorReportScoped: true, studentLinkScoped: true, r: ALL, c: [...STAFF, "tutor"], u: [...STAFF, "tutor"] },
@@ -87,7 +87,7 @@ const RESOURCES = {
   lesson_materials: { fields: ["title", "category", "level", "file_url", "file_type", "description", "branch_id"], search: ["t.title", "t.category", "t.level", "t.description", "b.name"], select: "t.*, b.name AS branch_name, u.name AS author_name", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN users u ON u.id=t.created_by", setCreatedBy: true, r: [...STAFF, "tutor"], c: HQ, u: HQ },
   video_projects: { fields: ["student_id", "class_id", "branch_id", "month", "title", "video_url", "description", "score", "feedback", "status"], search: ["t.title", "t.month", "s.name", "c.name", "b.name"], select: "t.*, s.name AS student_name, COALESCE(c.class_type, c.name) AS class_name, b.name AS branch_name", join: "LEFT JOIN students s ON s.id=t.student_id LEFT JOIN classes c ON c.id=t.class_id LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, studentLinkOrUserScoped: true, tutorVideoScoped: true, setUserIdOnCreate: true, reviewByStaffTutor: true, r: ALL, c: ALL, u: [...STAFF, "tutor"] },
   referrals: { fields: ["referrer_name", "referred_student_name", "referred_phone", "branch_id", "commission_amount", "status", "applied_bill_id", "notes"], search: ["t.referrer_name", "t.referred_student_name", "b.name"], select: "t.*, b.name AS branch_name, bl.title AS applied_bill_title", join: "LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN bills bl ON bl.id=t.applied_bill_id", scoped: true, referrerScoped: true, setReferrerUserId: true, approve: STAFF, r: ALL, c: ALL, u: STAFF },
-  leaves: { fields: ["type", "requester_name", "reason", "start_date", "end_date", "status", "branch_id", "approval_notes"], search: ["t.requester_name", "t.reason", "b.name", "t.approval_notes"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, approve: HQ, ownUserScoped: true, setUserIdOnCreate: true, r: ALL, c: ALL, u: HQ },
+  leaves: { fields: ["type", "requester_name", "reason", "start_date", "end_date", "status", "branch_id", "approval_notes"], search: ["t.requester_name", "t.reason", "b.name", "t.approval_notes"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", scoped: true, approve: STAFF, ownUserScoped: true, setUserIdOnCreate: true, r: ALL, c: ALL, u: STAFF },
   complaints: { fields: ["from_name", "subject", "message", "status", "branch_id"], search: ["t.from_name", "t.subject", "b.name"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", complaintsScoped: true, setUserIdOnCreate: true, r: ALL, c: ALL, u: STAFF },
   announcements: { fields: ["info_type", "letter_no", "title", "body", "event_date", "branch_id"], search: ["t.title", "t.info_type", "t.letter_no", "b.name"], select: "t.*, b.name AS branch_name", join: "LEFT JOIN branches b ON b.id=t.branch_id", r: ALL, c: STAFF, u: STAFF },
 };
@@ -857,7 +857,7 @@ app.get("/api/portal-summary", auth, wrap(async (req, res) => {
               cr.original_time,
               DATE_FORMAT(cr.new_date, '%Y-%m-%d') AS new_date,
               cr.new_time,
-              cr.reason, cr.status,
+              cr.reason, cr.status, cr.approval_notes,
               s.name AS student_name,
               COALESCE(c.class_type, c.name, s.class_type) AS class_name
        FROM class_reschedules cr
@@ -974,10 +974,10 @@ app.get("/api/portal/certificate/:studentId", auth, can([...STAFF, "siswa", "ort
 async function computePrivateRescheduleQuota(studentId, userId, isEmployee) {
   let stu = null;
   if (studentId) {
-    const [[s]] = await pool.query("SELECT id, joined_at, created_at FROM students WHERE id=?", [studentId]);
+    const [[s]] = await pool.query("SELECT id, joined_at, created_at, reschedule_reset_at FROM students WHERE id=?", [studentId]);
     stu = s || null;
   } else {
-    const [[s]] = await pool.query("SELECT id, joined_at, created_at FROM students WHERE user_id=? OR parent_user_id=? ORDER BY id ASC LIMIT 1", [userId, userId]);
+    const [[s]] = await pool.query("SELECT id, joined_at, created_at, reschedule_reset_at FROM students WHERE user_id=? OR parent_user_id=? ORDER BY id ASC LIMIT 1", [userId, userId]);
     stu = s || null;
   }
 
@@ -994,7 +994,8 @@ async function computePrivateRescheduleQuota(studentId, userId, isEmployee) {
   };
 
   let anchorYmd = null;
-  if (stu?.joined_at) anchorYmd = toYmd(stu.joined_at);
+  if (stu?.reschedule_reset_at) anchorYmd = toYmd(stu.reschedule_reset_at);
+  else if (stu?.joined_at) anchorYmd = toYmd(stu.joined_at);
   else if (stu?.created_at) anchorYmd = toYmd(stu.created_at);
 
   if (!anchorYmd && resolvedStudentId) {
@@ -1004,8 +1005,8 @@ async function computePrivateRescheduleQuota(studentId, userId, isEmployee) {
   if (!anchorYmd) {
     const [[earliestRes]] = await pool.query(
       resolvedStudentId
-        ? "SELECT MIN(DATE(created_at)) AS d FROM class_reschedules WHERE (student_id=? OR user_id=?) AND COALESCE(status,'confirmed')<>'cancelled'"
-        : "SELECT MIN(DATE(created_at)) AS d FROM class_reschedules WHERE user_id=? AND COALESCE(status,'confirmed')<>'cancelled'",
+        ? "SELECT MIN(DATE(created_at)) AS d FROM class_reschedules WHERE (student_id=? OR user_id=?) AND COALESCE(status,'confirmed') IN ('pending','confirmed','approved')"
+        : "SELECT MIN(DATE(created_at)) AS d FROM class_reschedules WHERE user_id=? AND COALESCE(status,'confirmed') IN ('pending','confirmed','approved')",
       resolvedStudentId ? [resolvedStudentId, userId] : [userId]
     );
     if (earliestRes?.d) anchorYmd = toYmd(earliestRes.d);
@@ -1031,11 +1032,15 @@ async function computePrivateRescheduleQuota(studentId, userId, isEmployee) {
   const windowStart = addDaysYmd(anchorYmd, cycleIndex * 90);
   const windowEnd = addDaysYmd(windowStart, 89);
 
+  const resetClause = stu?.reschedule_reset_at ? " AND created_at >= ?" : "";
+  const baseArgs = resolvedStudentId ? [resolvedStudentId, userId, windowStart, windowEnd] : [userId, windowStart, windowEnd];
+  if (stu?.reschedule_reset_at) baseArgs.push(stu.reschedule_reset_at);
+
   const [[r]] = await pool.query(
     resolvedStudentId
-      ? "SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND COALESCE(status,'confirmed')<>'cancelled' AND DATE(created_at) BETWEEN ? AND ?"
-      : "SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND COALESCE(status,'confirmed')<>'cancelled' AND DATE(created_at) BETWEEN ? AND ?",
-    resolvedStudentId ? [resolvedStudentId, userId, windowStart, windowEnd] : [userId, windowStart, windowEnd]
+      ? `SELECT COUNT(*) cnt FROM class_reschedules WHERE (student_id=? OR user_id=?) AND COALESCE(status,'confirmed') IN ('pending','confirmed','approved') AND DATE(created_at) BETWEEN ? AND ?${resetClause}`
+      : `SELECT COUNT(*) cnt FROM class_reschedules WHERE user_id=? AND COALESCE(status,'confirmed') IN ('pending','confirmed','approved') AND DATE(created_at) BETWEEN ? AND ?${resetClause}`,
+    baseArgs
   );
 
   const maxLimit = 6;
@@ -1200,9 +1205,22 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
     }
   }
 
+  const leaveId = req.body.leave_id ? Number(req.body.leave_id) : null;
+  let initialStatus = "pending";
+  if (leaveId) {
+    const [[lv]] = await pool.query("SELECT id, status, user_id FROM leaves WHERE id=?", [leaveId]);
+    if (!lv || Number(lv.user_id) !== Number(req.user.id)) {
+      return fail(res, 404, "Data pengajuan izin tidak ditemukan");
+    }
+    if (lv.status !== "approved") {
+      return fail(res, 400, "Pengajuan izin harus di-ACC oleh Admin Cabang / Admin Pusat / Owner terlebih dahulu sebelum mengisi tanggal reschedule.");
+    }
+    initialStatus = "confirmed";
+  }
+
   // 4. Save reschedule record with ordinal reschedule_seq (1..6)
   const [ins] = await pool.query(
-    "INSERT INTO class_reschedules(student_id, user_id, class_id, tutor_id, month, original_date, original_time, new_date, new_time, reason, status, reschedule_seq) VALUES(?,?,?,?,?,?,?,?,?,?, 'confirmed', ?)",
+    "INSERT INTO class_reschedules(student_id, user_id, class_id, tutor_id, month, original_date, original_time, new_date, new_time, reason, status, reschedule_seq) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
     [
       studentId || 0,
       req.user.id,
@@ -1214,20 +1232,22 @@ app.post("/api/portal/reschedule", auth, can(["siswa", "ortu"]), wrap(async (req
       newDate,
       newTime,
       reason || "Reschedule Mandiri Siswa Private",
+      initialStatus,
       rescheduleSeq,
     ]
   );
 
-  // Jika dipicu dari pengajuan izin, otomatis isi kolom Tanggal Reschedule (end_date)
-  const leaveId = req.body.leave_id ? Number(req.body.leave_id) : null;
+  // Jika dipicu dari pengajuan izin yang sudah di-ACC, otomatis isi kolom Tanggal Reschedule (end_date)
   if (leaveId) {
     await pool.query("UPDATE leaves SET end_date=? WHERE id=? AND user_id=?", [newDate, leaveId, req.user.id]);
   }
 
   res.status(201).json({
     success: true,
-    data: { id: ins.insertId, reschedule_seq: rescheduleSeq, remaining: Math.max(0, quota.maxLimit - rescheduleSeq) },
-    message: `Jadwal kelas berhasil di-reschedule! (Reschedule ke-${rescheduleSeq} dari ${quota.maxLimit})`,
+    data: { id: ins.insertId, status: initialStatus, reschedule_seq: rescheduleSeq, remaining: Math.max(0, quota.maxLimit - rescheduleSeq) },
+    message: initialStatus === "confirmed"
+      ? `Jadwal kelas berhasil di-reschedule! (Reschedule ke-${rescheduleSeq} dari ${quota.maxLimit})`
+      : `Pengajuan reschedule ke-${rescheduleSeq} dari ${quota.maxLimit} berhasil dikirim! Menunggu ACC Admin Cabang / Admin Pusat / Owner.`,
   });
 }));
 
@@ -1896,6 +1916,159 @@ app.get("/api/portal/reschedules", auth, can(["siswa", "ortu"]), wrap(async (req
   res.json({ success: true, data: rows });
 }));
 
+// Daftar pengajuan reschedule siswa Private untuk Admin Cabang / Admin Pusat / Owner (ACC / Tolak)
+app.get("/api/reschedules", auth, can(STAFF), wrap(async (req, res) => {
+  const where = ["1=1"];
+  const args = [];
+  if (req.user.role === "admin_cabang") {
+    where.push("COALESCE(c.branch_id, s.branch_id) = ?");
+    args.push(req.user.branch_id);
+  } else if (req.query.branch_id) {
+    where.push("COALESCE(c.branch_id, s.branch_id) = ?");
+    args.push(Number(req.query.branch_id));
+  }
+  if (req.query.status) {
+    where.push("COALESCE(cr.status,'confirmed') = ?");
+    args.push(clean(req.query.status));
+  }
+  if (req.query.search) {
+    where.push("(s.name LIKE ? OR c.name LIKE ? OR c.class_type LIKE ? OR u.name LIKE ?)");
+    const kw = `%${req.query.search}%`;
+    args.push(kw, kw, kw, kw);
+  }
+
+  const [rows] = await pool.query(
+    `SELECT cr.*,
+            DATE_FORMAT(cr.original_date, '%Y-%m-%d') AS original_date,
+            DATE_FORMAT(cr.new_date, '%Y-%m-%d') AS new_date,
+            s.name AS student_name, s.level AS student_level, s.class_type AS student_class_type,
+            COALESCE(c.class_type, c.name, s.class_type, 'Private') AS class_name,
+            COALESCE(c.branch_id, s.branch_id) AS branch_id,
+            b.name AS branch_name,
+            u.name AS tutor_name,
+            app.name AS approver_name
+     FROM class_reschedules cr
+     LEFT JOIN students s ON s.id=cr.student_id
+     LEFT JOIN classes c ON c.id=cr.class_id
+     LEFT JOIN branches b ON b.id=COALESCE(c.branch_id, s.branch_id)
+     LEFT JOIN users u ON u.id=COALESCE(NULLIF(cr.tutor_id,0), c.tutor_id)
+     LEFT JOIN users app ON app.id=cr.approved_by
+     WHERE ${where.join(" AND ")}
+     ORDER BY CASE WHEN cr.status='pending' THEN 0 ELSE 1 END, cr.id DESC
+     LIMIT 200`,
+    args
+  );
+  res.json({ success: true, data: rows });
+}));
+
+// ACC / Tolak pengajuan reschedule siswa oleh Admin Cabang / Admin Pusat / Owner
+app.post("/api/reschedules/:id/decision", auth, can(STAFF), wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const action = req.body.action === "reject" ? "reject" : "approve";
+  const notes = clean(req.body.notes);
+
+  const [[cr]] = await pool.query(
+    `SELECT cr.*, COALESCE(c.branch_id, s.branch_id) AS branch_id
+     FROM class_reschedules cr
+     LEFT JOIN students s ON s.id=cr.student_id
+     LEFT JOIN classes c ON c.id=cr.class_id
+     WHERE cr.id=?`,
+    [id]
+  );
+  if (!cr) return fail(res, 404, "Data pengajuan reschedule tidak ditemukan");
+  if (req.user.role === "admin_cabang" && Number(cr.branch_id) !== Number(req.user.branch_id)) {
+    return fail(res, 403, "Admin cabang hanya dapat memproses reschedule siswa di cabangnya");
+  }
+
+  const nextStatus = action === "approve" ? "confirmed" : "rejected";
+  await pool.query(
+    "UPDATE class_reschedules SET status=?, approval_notes=?, approved_by=?, approved_at=NOW() WHERE id=?",
+    [nextStatus, notes || (action === "approve" ? "Disetujui" : "Ditolak"), req.user.id, id]
+  );
+
+  res.json({
+    success: true,
+    message: action === "approve"
+      ? "Pengajuan reschedule siswa berhasil di-ACC dan kini tampil di jadwal Tutor!"
+      : "Pengajuan reschedule siswa ditolak (kuota dikembalikan).",
+  });
+}));
+
+// Menu Khusus Owner: Daftar Siswa Private & Sisa Jatah Reschedule untuk Reset Kuota
+app.get("/api/owner/reschedule-students", auth, can(["owner"]), wrap(async (req, res) => {
+  const where = ["COALESCE(s.status,'active')='active'"];
+  const args = [];
+  if (req.query.branch_id) {
+    where.push("s.branch_id=?");
+    args.push(Number(req.query.branch_id));
+  }
+  if (req.query.search) {
+    where.push("(s.name LIKE ? OR b.name LIKE ? OR s.level LIKE ? OR COALESCE(c.class_type, s.class_type) LIKE ?)");
+    const kw = `%${req.query.search}%`;
+    args.push(kw, kw, kw, kw);
+  }
+
+  const [students] = await pool.query(
+    `SELECT s.id, s.name, s.user_id, s.parent_user_id, s.branch_id,
+            COALESCE(c.class_type, c.name, s.class_type) AS class_type,
+            COALESCE(NULLIF(c.level,''), s.level) AS level,
+            s.joined_at, s.created_at, s.reschedule_reset_at,
+            b.name AS branch_name, u.name AS tutor_name,
+            (SELECT COUNT(*) FROM class_reschedules cr WHERE cr.student_id=s.id AND cr.status='pending') AS pending_count,
+            (SELECT COUNT(*) FROM class_reschedules cr WHERE cr.student_id=s.id AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved')) AS total_confirmed
+     FROM students s
+     LEFT JOIN classes c ON c.id=s.class_id
+     LEFT JOIN branches b ON b.id=s.branch_id
+     LEFT JOIN users u ON u.id=c.tutor_id
+     WHERE ${where.join(" AND ")}
+       AND (LOWER(COALESCE(c.class_type, c.name, s.class_type, '')) LIKE '%private%' OR LOWER(COALESCE(s.level,'')) LIKE '%karyawan%' OR EXISTS (SELECT 1 FROM class_reschedules crx WHERE crx.student_id=s.id))
+     ORDER BY s.name ASC
+     LIMIT 300`,
+    args
+  );
+
+  const enriched = [];
+  for (const st of students) {
+    const q = await computePrivateRescheduleQuota(st.id, st.user_id || st.parent_user_id || 0, Boolean(st.user_id));
+    enriched.push({
+      ...st,
+      used_count: q.usedCount,
+      remaining: q.remaining,
+      max_limit: q.maxLimit,
+      window_start: q.windowStart,
+      window_end: q.windowEnd,
+      total_meetings: q.totalMeetings,
+    });
+  }
+
+  res.json({ success: true, data: enriched });
+}));
+
+// Menu Khusus Owner: Reset Kuota Reschedule Siswa kembali ke 0/6
+app.post("/api/owner/reschedules/reset-student", auth, can(["owner"]), wrap(async (req, res) => {
+  const studentId = Number(req.body.student_id);
+  if (!studentId) return fail(res, 400, "Siswa wajib dipilih");
+  const [[stu]] = await pool.query("SELECT id, name FROM students WHERE id=?", [studentId]);
+  if (!stu) return fail(res, 404, "Siswa tidak ditemukan");
+
+  await pool.query("UPDATE students SET reschedule_reset_at=NOW() WHERE id=?", [studentId]);
+  await pool.query("UPDATE class_reschedules SET status='cancelled', approval_notes=CONCAT(COALESCE(approval_notes,''), ' | Direset Owner') WHERE student_id=? AND status='pending'", [studentId]);
+
+  res.json({
+    success: true,
+    message: `Kuota reschedule untuk ${stu.name} berhasil direset oleh Owner menjadi 0 / 6 (periode 3 bulan baru dimulai hari ini)!`,
+  });
+}));
+
+// Owner membatalkan/menghapus item reschedule tertentu
+app.post("/api/reschedules/:id/cancel", auth, can(["owner"]), wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const [[cr]] = await pool.query("SELECT id FROM class_reschedules WHERE id=?", [id]);
+  if (!cr) return fail(res, 404, "Data reschedule tidak ditemukan");
+  await pool.query("UPDATE class_reschedules SET status='cancelled', approval_notes=CONCAT(COALESCE(approval_notes,''), ' | Dibatalkan Owner') WHERE id=?", [id]);
+  res.json({ success: true, message: "Jadwal reschedule berhasil dibatalkan & kuota dikembalikan." });
+}));
+
 // ============================================================================
 // PLACEMENT TEST (CBT & SPEAKING) APIS
 // ============================================================================
@@ -2474,7 +2647,7 @@ app.get("/api/tutor-portal/overview", auth, can(["tutor"]), wrap(async (req, res
      LEFT JOIN branches b ON b.id=COALESCE(c.branch_id, s.branch_id)
      WHERE (cr.tutor_id=? OR c.tutor_id=?)
        AND cr.new_date >= ?
-       AND COALESCE(cr.status,'confirmed') <> 'cancelled'
+       AND COALESCE(cr.status, 'confirmed') IN ('confirmed', 'approved')
      ORDER BY cr.new_date ASC, cr.id ASC`,
     [req.user.id, req.user.id, now.date]
   ).catch(() => [[]]);
@@ -2980,7 +3153,7 @@ app.get("/api/tutor-portal/class/:id", auth, can(["tutor"]), wrap(async (req, re
   const [students] = await pool.query(
     `SELECT DISTINCT s.id, s.name, s.level, s.class_type, s.parent_name, s.parent_phone
      FROM students s
-     LEFT JOIN class_reschedules cr ON cr.student_id=s.id AND cr.class_id=? AND cr.new_date=? AND COALESCE(cr.status,'confirmed')<>'cancelled'
+     LEFT JOIN class_reschedules cr ON cr.student_id=s.id AND cr.class_id=? AND cr.new_date=? AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved')
      WHERE (s.class_id=? AND s.status='active') OR cr.id IS NOT NULL
      ORDER BY s.name ASC`,
     [classId, date, classId]
@@ -2988,9 +3161,9 @@ app.get("/api/tutor-portal/class/:id", auth, can(["tutor"]), wrap(async (req, re
 
   const [rescheduleRowsOnDate] = await pool.query(
     `SELECT cr.student_id, cr.new_time, DATE_FORMAT(cr.original_date, '%Y-%m-%d') AS original_date, cr.reason,
-            COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed')<>'cancelled' AND cr2.id<=cr.id)) AS reschedule_seq
+            COALESCE(cr.reschedule_seq, (SELECT COUNT(*) FROM class_reschedules cr2 WHERE cr2.student_id=cr.student_id AND COALESCE(cr2.status,'confirmed') IN ('confirmed','approved') AND cr2.id<=cr.id)) AS reschedule_seq
      FROM class_reschedules cr
-     WHERE cr.new_date=? AND COALESCE(cr.status,'confirmed')<>'cancelled' AND (cr.class_id=? OR cr.student_id IN (SELECT id FROM students WHERE class_id=?))`,
+     WHERE cr.new_date=? AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved') AND (cr.class_id=? OR cr.student_id IN (SELECT id FROM students WHERE class_id=?))`,
     [date, classId, classId]
   ).catch(() => [[]]);
   const resMap = new Map();
@@ -3077,7 +3250,7 @@ app.post("/api/tutor-portal/class/:id/save-session", auth, can(["tutor"]), wrap(
   const [validStudents] = await pool.query(
     `SELECT DISTINCT s.id
      FROM students s
-     LEFT JOIN class_reschedules cr ON cr.student_id=s.id AND cr.class_id=? AND cr.new_date=? AND COALESCE(cr.status,'confirmed')<>'cancelled'
+     LEFT JOIN class_reschedules cr ON cr.student_id=s.id AND cr.class_id=? AND cr.new_date=? AND COALESCE(cr.status,'confirmed') IN ('confirmed','approved')
      WHERE s.class_id=? OR cr.id IS NOT NULL`,
     [classId, date, classId]
   );
@@ -4832,7 +5005,7 @@ app.get("/api/tutors/availability", auth, can(ALL), wrap(async (req, res) => {
   });
 
   // Sisipkan juga jadwal Reschedule Siswa Private ke Matriks Jadwal (warna berbeda di Dashboard Admin/Owner)
-  const srWhere = ["cr.new_date >= CURDATE()", "COALESCE(cr.status,'confirmed') <> 'cancelled'"];
+  const srWhere = ["cr.new_date >= CURDATE()", "COALESCE(cr.status,'confirmed') IN ('confirmed','approved')"];
   const srArgs = [];
   if (branchId) {
     srWhere.push("COALESCE(c.branch_id, s.branch_id) = ?");
@@ -5462,6 +5635,10 @@ Object.entries(RESOURCES).forEach(([name, cfg]) => {
       }
     }
 
+    if (name === "leaves" && ["siswa", "ortu"].includes(req.user.role)) {
+      d.end_date = null;
+      d.status = "pending";
+    }
     if (name === "leaves" && !d.branch_id && ["siswa", "ortu", "tutor"].includes(req.user.role)) {
       if (req.user.branch_id) d.branch_id = req.user.branch_id;
       else if (["siswa", "ortu"].includes(req.user.role)) {
@@ -5672,6 +5849,9 @@ async function ensureSchema() {
   await pool.query("CREATE TABLE IF NOT EXISTS lesson_materials(id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(150) NOT NULL,category VARCHAR(60) NOT NULL DEFAULT 'Lesson Plan',level VARCHAR(60) NULL,file_url VARCHAR(255) NOT NULL,file_type VARCHAR(20) NOT NULL DEFAULT 'pdf',description TEXT NULL,branch_id INT NULL,created_by INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await pool.query("CREATE TABLE IF NOT EXISTS class_reschedules(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT NOT NULL,user_id INT NOT NULL,class_id INT NOT NULL,tutor_id INT NOT NULL,month VARCHAR(7) NOT NULL,original_date DATE NULL,original_time VARCHAR(20) NULL,new_date DATE NOT NULL,new_time VARCHAR(20) NOT NULL,reason TEXT NULL,status VARCHAR(20) DEFAULT 'confirmed',reschedule_seq INT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
   await ensureCol("class_reschedules", "reschedule_seq", "INT NULL").catch(() => { });
+  await ensureCol("class_reschedules", "approval_notes", "TEXT NULL").catch(() => { });
+  await ensureCol("class_reschedules", "approved_by", "INT NULL").catch(() => { });
+  await ensureCol("class_reschedules", "approved_at", "DATETIME NULL").catch(() => { });
   try {
     const [nullSeqRows] = await pool.query("SELECT id, student_id, user_id FROM class_reschedules WHERE reschedule_seq IS NULL ORDER BY id ASC");
     if (nullSeqRows.length) {
@@ -5792,6 +5972,7 @@ async function ensureSchema() {
   await ensureCol("students", "pricelist", "DECIMAL(12,2) NULL");
   await ensureCol("students", "tshirt_size", "VARCHAR(20) NULL");
   await ensureCol("students", "registration_fee_status", "VARCHAR(30) DEFAULT 'paid'");
+  await ensureCol("students", "reschedule_reset_at", "DATETIME NULL");
   await pool.query(
     `CREATE TABLE IF NOT EXISTS student_pricelist_history (
       id INT AUTO_INCREMENT PRIMARY KEY,

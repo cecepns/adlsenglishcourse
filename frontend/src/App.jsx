@@ -19,6 +19,7 @@ import PlacementTestAdmin from "@/pages/PlacementTestAdmin";
 import PlacementTestTake from "@/pages/PlacementTestTake";
 import PortalDashboard from "@/pages/PortalDashboard";
 import Referrals from "@/pages/Referrals";
+import ReschedulesPage from "@/pages/ReschedulesPage";
 import SpeakingProgressPage from "@/pages/SpeakingProgressPage";
 import StudentsDatabase from "@/pages/StudentsDatabase";
 import TutorDashboard from "@/pages/TutorDashboard";
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="shop" element={<CatalogShop />} />
         <Route path="monthly-evaluations" element={<MonthlyEvaluations />} />
         <Route path="payroll" element={isPayrollAllowed ? <Payroll /> : <Navigate to="/" replace />} />
+        <Route path="reschedules" element={isStaff ? <ReschedulesPage /> : <Navigate to="/" replace />} />
         <Route path="referrals" element={isReferralAllowed ? <Referrals /> : <Navigate to="/" replace />} />
         {genericResources.map(([key, cfg]) => (
           <Route

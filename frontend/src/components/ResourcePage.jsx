@@ -155,20 +155,30 @@ export default function ResourcePage({ resource: cfg }) {
   }, [isLeavesPage, isStudentSide]);
 
   const openRescheduleModal = (leaveRow = null) => {
+    const approvedCandidates = rows.filter((r) => r.status === "approved" && !r.end_date);
+    const targetLeave = leaveRow || approvedCandidates[0] || null;
+    if (!targetLeave) {
+      toast.error("Ajukan izin terlebih dahulu dan tunggu ACC Admin Cabang / Admin Pusat / Owner sebelum mengisi tanggal reschedule.");
+      return;
+    }
+    if (targetLeave.status !== "approved") {
+      toast.error("Pengajuan ini harus di-ACC oleh Admin Cabang / Admin Pusat / Owner terlebih dahulu sebelum mengisi tanggal reschedule.");
+      return;
+    }
     const primaryStu = portalStudents[0] || {};
-    const origDate = leaveRow?.start_date ? String(leaveRow.start_date).slice(0, 10) : "";
+    const origDate = targetLeave?.start_date ? String(targetLeave.start_date).slice(0, 10) : "";
     setRescheduleForm({
       student_id: primaryStu.id || "",
       class_id: primaryStu.class_id || "",
       tutor_id: primaryStu.tutor_id || "",
       new_date: "",
       new_day: "",
-      new_time: "15:00",
+      new_time: "13:00",
       original_date: origDate,
-      reason: leaveRow?.reason || "",
-      leave_id: leaveRow?.id || null,
+      reason: targetLeave?.reason || "",
+      leave_id: targetLeave?.id || null,
     });
-    setRescheduleModal({ leaveRow });
+    setRescheduleModal({ leaveRow: targetLeave });
   };
 
   const submitReschedule = async (e) => {
@@ -471,17 +481,39 @@ export default function ResourcePage({ resource: cfg }) {
             </button>
           )}
 
-          {isLeavesPage && isStudentSide && rescheduleQuota?.allowed && (
-            <button
-              type="button"
-              onClick={() => openRescheduleModal(null)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2 text-xs font-bold text-sky-800 shadow-2xs hover:bg-sky-100 transition"
-              title={`Sisa jatah reschedule: ${rescheduleQuota.remaining} dari ${rescheduleQuota.maxLimit}`}
+          {isLeavesPage && user?.role === "owner" && (
+            <Link
+              to="/reschedules?tab=reset"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-800 shadow-2xs hover:bg-rose-100 transition"
+              title="Kelola pengajuan reschedule dan reset jatah reschedule siswa"
             >
-              <CalendarClock size={15} className="text-sky-600" />
-              <span>Ambil Reschedule (Sisa {rescheduleQuota.remaining}x)</span>
-            </button>
+              <CalendarClock size={15} className="text-rose-600" />
+              <span>Reset Reschedule Siswa</span>
+            </Link>
           )}
+
+          {isLeavesPage && isStudentSide && rescheduleQuota?.allowed && (() => {
+            const approvedReady = rows.some((r) => r.status === "approved" && !r.end_date);
+            return (
+              <button
+                type="button"
+                onClick={() => openRescheduleModal(null)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold shadow-2xs transition ${
+                  approvedReady
+                    ? "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                    : "border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200"
+                }`}
+                title={
+                  approvedReady
+                    ? `Ambil jadwal reschedule (Sisa jatah: ${rescheduleQuota.remaining} dari ${rescheduleQuota.maxLimit})`
+                    : "Harus ada pengajuan izin yang sudah di-ACC Admin/Owner terlebih dahulu"
+                }
+              >
+                <CalendarClock size={15} className={approvedReady ? "text-sky-600" : "text-slate-400"} />
+                <span>Ambil Reschedule (Sisa {rescheduleQuota.remaining}x)</span>
+              </button>
+            );
+          })()}
 
           {canDownloadExcel && (
             <button
@@ -760,17 +792,26 @@ export default function ResourcePage({ resource: cfg }) {
                       </button>
                     </>
                   ) : null
-              : isLeavesPage && isStudentSide && rescheduleQuota?.allowed
-              ? (row) => (
-                  <button
-                    type="button"
-                    onClick={() => openRescheduleModal(row)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 transition hover:bg-sky-100"
-                    title={`Ambil jadwal reschedule (Sisa kuota: ${rescheduleQuota.remaining}x)`}
-                  >
-                    <CalendarClock size={13} /> Ambil Reschedule
-                  </button>
-                )
+              : isLeavesPage && isStudentSide
+              ? (row) =>
+                  row.status === "approved" && !row.end_date && rescheduleQuota?.allowed ? (
+                    <button
+                      type="button"
+                      onClick={() => openRescheduleModal(row)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 transition hover:bg-sky-100"
+                      title={`Ambil jadwal reschedule (Sisa kuota: ${rescheduleQuota.remaining}x)`}
+                    >
+                      <CalendarClock size={13} /> Ambil Reschedule
+                    </button>
+                  ) : row.status === "pending" ? (
+                    <span className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-[11px] font-bold text-amber-700">
+                      Menunggu ACC Admin/Owner
+                    </span>
+                  ) : row.status === "approved" && row.end_date ? (
+                    <span className="inline-flex items-center rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-bold text-emerald-700">
+                      Reschedule Terisi
+                    </span>
+                  ) : null
               : isLearningReportsPage && isParent
               ? (row) =>
                   row.activity_photo_url ? (
